@@ -148,6 +148,12 @@ namespace Basis.Scripts.BasisSdk
         [SerializeField]
         public Renderer[] Renders;
 
+        [SerializeField]
+        public Renderer[] FirstPersonHiddenRenderers = System.Array.Empty<Renderer>();
+
+        [SerializeField]
+        public Renderer[] FirstPersonOnlyRenderers = System.Array.Empty<Renderer>();
+
         // DX12/Vulkan content loading keeps the GameObject active so Awake/OnEnable and avatar
         // calibration can run, but suppresses every renderer atomically until the first solved
         // pose. forceRenderingOff preserves authored Renderer.enabled state and any setup-time
@@ -192,6 +198,39 @@ namespace Basis.Scripts.BasisSdk
             }
             loadVisibilityRenderers = null;
             loadVisibilityPreviousForceOff = null;
+        }
+
+        public bool AuthoredForceRenderingOff(Renderer renderer)
+        {
+            if (loadVisibilityRenderers != null)
+            {
+                for (int i = 0; i < loadVisibilityRenderers.Length; i++)
+                {
+                    if (loadVisibilityRenderers[i] == renderer)
+                    {
+                        return loadVisibilityPreviousForceOff[i];
+                    }
+                }
+            }
+            return renderer.forceRenderingOff;
+        }
+
+        public bool ReplaceLoadVisibilityRenderer(Renderer from, Renderer to)
+        {
+            if (loadVisibilityRenderers == null)
+            {
+                return false;
+            }
+            for (int i = 0; i < loadVisibilityRenderers.Length; i++)
+            {
+                if (loadVisibilityRenderers[i] == from)
+                {
+                    loadVisibilityRenderers[i] = to;
+                    to.forceRenderingOff = true;
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>

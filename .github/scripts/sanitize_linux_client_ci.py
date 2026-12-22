@@ -13,12 +13,14 @@ PACKAGE_DIRS_TO_REMOVE = (
 )
 
 PACKAGE_DEPENDENCIES_TO_REMOVE = (
+    "com.basis.webxr",
     "com.unity.xr.openxr",
     "com.valvesoftware.openxr.utils",
 )
 
 PACKAGE_LOCK_ENTRIES_TO_REMOVE = PACKAGE_DEPENDENCIES_TO_REMOVE + (
     "com.basis.openxr",
+    "com.basis.webxr",
 )
 
 

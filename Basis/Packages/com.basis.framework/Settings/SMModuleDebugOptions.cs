@@ -2,6 +2,7 @@ using Unity.Scripting.LifecycleManagement;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Basis;
 using Basis.BasisUI;
 using Basis.Scripts.BasisSdk.Players;
 using Basis.Scripts.BasisSdk.Interactions;
@@ -22,7 +23,6 @@ public partial class SMModuleDebugOptions : BasisSettingsBase
     public static bool UseLinkedTrackerLines = false;
     public static bool UseEyeGazeGizmo = false;
     public static bool UseAvatarProxyGizmo = false;
-    public static bool UseIKColliders = false;
     public static bool UseHintOffsets = false;
     public static bool UseFootPlacement = false;
     public static bool UseInteractionHover = false;
@@ -50,7 +50,6 @@ public partial class SMModuleDebugOptions : BasisSettingsBase
     private static string K_LINKED_TRACKER_LINES => BasisSettingsDefaults.LinkedTrackerLines.BindingKey;      // "linkedtrackerlines"
     private static string K_GIZMO_EYE_GAZE => BasisSettingsDefaults.GizmoEyeGaze.BindingKey;                  // "gizmoeyegaze"
     private static string K_GIZMO_AVATAR_PROXY => BasisSettingsDefaults.GizmoAvatarProxy.BindingKey;          // "gizmoavatarproxy"
-    private static string K_GIZMO_IK_COLLIDERS => BasisSettingsDefaults.GizmoIKColliders.BindingKey;          // "gizmoikcolliders"
     private static string K_GIZMO_AUDIO_RANGES => BasisSettingsDefaults.GizmoAudioRanges.BindingKey;          // "gizmoaudioranges"
     private static string K_GIZMO_AUDIO_CONE => BasisSettingsDefaults.GizmoAudioListenerCone.BindingKey;      // "gizmoaudiolistenercone"
     private static string K_GIZMO_AUDIO_LEVELS => BasisSettingsDefaults.GizmoAudioLevels.BindingKey;          // "gizmoaudiolevels"
@@ -216,6 +215,7 @@ public partial class SMModuleDebugOptions : BasisSettingsBase
         BasisIKSolveGizmos.Shutdown();
         BasisHandGripGizmos.Shutdown();
         BasisMouthEyeGizmos.Shutdown();
+        BasisEyePositionGizmo.Shutdown();
         base.OnDestroy();
     }
 
@@ -281,16 +281,6 @@ public partial class SMModuleDebugOptions : BasisSettingsBase
             if (bool.TryParse(optionValue, out UseEyeGazeGizmo) && !UseEyeGazeGizmo)
             {
                 BasisEyeGazeGizmo.Shutdown();
-            }
-            RecomputeUseGizmos();
-            return;
-        }
-
-        if (matchedSettingName == K_GIZMO_IK_COLLIDERS)
-        {
-            if (bool.TryParse(optionValue, out UseIKColliders) && !UseIKColliders)
-            {
-                BasisIKColliderGizmo.Shutdown();
             }
             RecomputeUseGizmos();
             return;
@@ -469,9 +459,54 @@ public partial class SMModuleDebugOptions : BasisSettingsBase
         }
     }
 
+    // Every setting that draws a gizmo. Labels, draw-on-top and all-cameras only change how
+    // other gizmos look, so they keep their values.
+    private static BasisSettingsBinding<bool>[] AllGizmoBindings() => new[]
+    {
+        BasisSettingsDefaults.GizmoCalibrationSpheres,
+        BasisSettingsDefaults.GizmoJiggleVisuals,
+        BasisSettingsDefaults.GizmoAvatarProxy,
+        BasisSettingsDefaults.TrackerGizmos,
+        BasisSettingsDefaults.LinkedTrackerLines,
+        BasisSettingsDefaults.GizmoPointerRay,
+        BasisSettingsDefaults.GizmoHintOffsets,
+        BasisSettingsDefaults.GizmoFootPlacement,
+        BasisSettingsDefaults.GizmoInteractionHover,
+        BasisSettingsDefaults.GizmoFingerTouch,
+        BasisSettingsDefaults.GizmoSeatTargets,
+        BasisSettingsDefaults.GizmoJiggleGrab,
+        BasisSettingsDefaults.GizmoHandGrip,
+        BasisSettingsDefaults.GizmoMouthEye,
+        BasisSettingsDefaults.GizmoEyeGaze,
+        BasisSettingsDefaults.GizmoAudioRanges,
+        BasisSettingsDefaults.GizmoAudioListenerCone,
+        BasisSettingsDefaults.GizmoAudioLevels,
+        BasisSettingsDefaults.GizmoNetworkSync,
+        BasisSettingsDefaults.GizmoNetworkSyncBandwidth,
+        BasisSettingsDefaults.GizmoNetworkPlayers,
+        BasisSettingsDefaults.GizmoNetworkPlayersBandwidth,
+        BasisSettingsDefaults.GizmoNetworkAdditionalInfo,
+        BasisSettingsDefaults.PlayspaceGizmos,
+        BasisSettingsDefaults.ShowVoiceRange,
+        BasisIKSolveGizmoStages.Enabled,
+    };
+
+    public static void TurnOffAllGizmos()
+    {
+        BasisSettingsBinding<bool>[] bindings = AllGizmoBindings();
+        for (int i = 0; i < bindings.Length; i++)
+        {
+            if (bindings[i].RawValue)
+            {
+                bindings[i].SetValue(false);
+            }
+        }
+    }
+
     // Derived gizmo render gate: on whenever any individual gizmo toggle is enabled.
     // Replaces the old master ShowGizmos switch. Gizmo labels are intentionally
     // excluded — they only adorn other gizmos and can't render anything on their own.
+    public static void RefreshGizmoGate() => Instance?.RecomputeUseGizmos();
     private void RecomputeUseGizmos()
     {
         bool anyOn =
@@ -481,7 +516,6 @@ public partial class SMModuleDebugOptions : BasisSettingsBase
             UseLinkedTrackerLines ||
             UseEyeGazeGizmo ||
             UseAvatarProxyGizmo ||
-            UseIKColliders ||
             BasisIKSolveGizmoStages.Active ||
             BasisPointerRayGizmos.Show ||
             UseHintOffsets ||
@@ -495,6 +529,7 @@ public partial class SMModuleDebugOptions : BasisSettingsBase
             BasisJiggleGrabGizmos.Show ||
             BasisHandGripGizmos.Show ||
             BasisMouthEyeGizmos.Show ||
+            BasisEyePositionGizmo.Show ||
             BasisSyncGizmos.Show ||
             BasisSyncGizmos.ShowBandwidth ||
             BasisPlayerNetworkGizmos.Show ||
@@ -636,20 +671,6 @@ public partial class SMModuleDebugOptions : BasisSettingsBase
             UpdateLinkLines(devices, scale);
         }
 
-        if (UseIKColliders)
-        {
-            BasisLocalPlayer player = BasisLocalPlayer.Instance;
-            bool ikReady = player != null && player.LocalRigDriver != null && player.LocalRigDriver.IKDataReady;
-            if (ikReady)
-            {
-                BasisIKColliderGizmo.Tick(true, player.LocalRigDriver.basisTransformMapping, in player.LocalRigDriver.IKJob, UseGizmoLabels, _camPos);
-            }
-            else
-            {
-                BasisIKColliderGizmo.Hide();
-            }
-        }
-
         BasisHintOffsetGizmos.Tick(UseHintOffsets, UseGizmoLabels, _camPos);
         BasisPlayerInteract.UpdateHoverGizmos(UseInteractionHover);
         BasisDirectTouch.UpdateGizmos(UseFingerTouchGizmo);
@@ -665,6 +686,7 @@ public partial class SMModuleDebugOptions : BasisSettingsBase
         BasisJiggleGrabGizmos.Tick(scale);
         BasisHandGripGizmos.Tick(scale);
         BasisMouthEyeGizmos.Tick(scale);
+        BasisEyePositionGizmo.Tick(scale);
         BasisAudioGizmos.Tick(scale);
         BasisSyncGizmos.Tick(scale);
         BasisPlayerNetworkGizmos.Tick(scale);

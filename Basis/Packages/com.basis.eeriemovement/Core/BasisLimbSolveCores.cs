@@ -5,6 +5,14 @@ namespace Basis.IK
     {
         const float epsilon = 1e-5f, sqrEpsilon = 1e-8f;
         public static float Saturate(float v) => v < 0f ? 0f : (v > 1f ? 1f : v);
+        public const float MaxReachSoftFraction = 0.1f;
+        public static float SoftCap(float d, float cap, float softSpan)
+        {
+            if (!(softSpan > epsilon)) return d < cap ? d : cap;
+            float start = cap - softSpan;
+            if (d <= start) return d;
+            return cap - softSpan * Mathf.Exp(-(d - start) / softSpan);
+        }
         public static float SignedAngleRad(Vector3 from, Vector3 to, Vector3 axis)
         {
             float denom = Mathf.Sqrt(from.sqrMagnitude * to.sqrMagnitude);
@@ -121,18 +129,6 @@ namespace Basis.IK
             float segLen2 = seg.sqrMagnitude;
             if (segLen2 < sqrEpsilon) return 0f;
             return Mathf.Clamp01(Vector3.Dot(twistPos - parentPos, seg) / segLen2);
-        }
-        public static Quaternion ShapeReachStep(Quaternion delta, Vector3 axis, float twistKeep, float swingScale)
-        {
-            if (axis.sqrMagnitude < sqrEpsilon)
-            {
-                return Quaternion.Slerp(Quaternion.identity, delta, Mathf.Clamp01(swingScale));
-            }
-            axis = axis.normalized;
-            Quaternion twist = ExtractTwist(delta, axis), swing = delta * Quaternion.Inverse(twist);
-            Quaternion scaledSwing = Quaternion.Slerp(Quaternion.identity, swing, Mathf.Clamp01(swingScale));
-            Quaternion scaledTwist = Quaternion.Slerp(Quaternion.identity, twist, Mathf.Clamp01(twistKeep));
-            return scaledSwing * scaledTwist;
         }
     }
 }

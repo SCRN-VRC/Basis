@@ -2047,6 +2047,22 @@
       "value": "What marks the camera when it leaves your hand — a solid puck, a lightweight wireframe, or nothing. Either one can be taken hold of to fly the camera."
     },
     {
+      "key": "camera.puckSharing",
+      "value": "Puck Sharing"
+    },
+    {
+      "key": "camera.puckSharing.description",
+      "value": "Local keeps the puck to yourself. Shared lets other players grab your puck and move it, and your camera goes where they take it."
+    },
+    {
+      "key": "camera.puckSharing.local",
+      "value": "Local"
+    },
+    {
+      "key": "camera.puckSharing.shared",
+      "value": "Shared"
+    },
+    {
       "key": "camera.detachedMarker.size",
       "value": "Marker Size"
     },
@@ -2703,10 +2719,6 @@
       "value": "Show a marker indicating where your eyes are looking."
     },
     {
-      "key": "settings.developer.ikColliders.tooltip",
-      "value": "Show the collision shapes used by inverse kinematics."
-    },
-    {
       "key": "settings.developer.pointerRay.tooltip",
       "value": "Show each pointer's raycast line and the placement box when positioning objects."
     },
@@ -2927,10 +2939,6 @@
       "value": "Open the body tracking settings to adjust full-body tracking options."
     },
     {
-      "key": "calibration.customScale.tooltip",
-      "value": "Turn on to set your avatar's size by hand with the slider, instead of auto-sizing it from calibration."
-    },
-    {
       "key": "settings.bodyTracking.seatedMode.tooltip",
       "value": "Choose whether your avatar is scaled for a standing or seated play space."
     },
@@ -2941,14 +2949,6 @@
     {
       "key": "settings.bodyTracking.spineLockMode.tooltip",
       "value": "Sets which point, head or hips, anchors your spine while the rest follows."
-    },
-    {
-      "key": "settings.bodyTracking.customScale.tooltip",
-      "value": "Override automatic sizing and set your avatar's height by hand."
-    },
-    {
-      "key": "settings.bodyTracking.avatarHeightScale.tooltip",
-      "value": "Manually set your avatar's height when custom scale is turned on."
     },
     {
       "key": "settings.bodyTracking.advanced.tooltip",
@@ -2977,38 +2977,6 @@
     {
       "key": "settings.bodyTracking.disableAnimFbt.tooltip",
       "value": "Turn off built-in animations while full-body tracking is active."
-    },
-    {
-      "key": "settings.bodyTracking.collisionsEnabled.tooltip",
-      "value": "Let your avatar's body push against and collide with the world."
-    },
-    {
-      "key": "settings.bodyTracking.protectElbow.title.tooltip",
-      "value": "Keep elbows from bending the wrong way during arm collisions."
-    },
-    {
-      "key": "settings.bodyTracking.collideTrackedElbow.title.tooltip",
-      "value": "Let body collision push the elbow even when an elbow tracker is driving it."
-    },
-    {
-      "key": "settings.bodyTracking.handCapsule.title.tooltip",
-      "value": "Use a capsule shape instead of a point for hand collisions."
-    },
-    {
-      "key": "settings.bodyTracking.chestRadius.title.tooltip",
-      "value": "Size of the chest collision shape used against the world."
-    },
-    {
-      "key": "settings.bodyTracking.collisionSkin.title.tooltip",
-      "value": "Extra padding kept around body colliders to prevent clipping."
-    },
-    {
-      "key": "settings.bodyTracking.handRadius.title.tooltip",
-      "value": "Size of the collision shape around each hand."
-    },
-    {
-      "key": "settings.bodyTracking.handSkin.title.tooltip",
-      "value": "Extra padding kept around the hand colliders to prevent clipping."
     },
     {
       "key": "settings.bodyTracking.shoulderSolve.title.tooltip",
@@ -3077,6 +3045,30 @@
     {
       "key": "settings.bodyTracking.armSwivelMaxRate.title.tooltip",
       "value": "Fastest the elbow may swing around the arm, in degrees per second."
+    },
+    {
+      "key": "settings.bodyTracking.elbowReachSoftness.title",
+      "value": "Elbow Reach Easing"
+    },
+    {
+      "key": "settings.bodyTracking.elbowHintRotationOnly.title",
+      "value": "Elbow Tracker Rotation Only"
+    },
+    {
+      "key": "settings.bodyTracking.elbowHintRotationOnly.title.tooltip",
+      "value": "Place the elbow using only the elbow tracker's rotation, ignoring its position. Off uses the tracker's position and switches to its rotation near full extension."
+    },
+    {
+      "key": "settings.bodyTracking.elbowReachSoftness.title.tooltip",
+      "value": "How gently the elbow eases into full extension as you reach out. Higher starts easing earlier; the hand stops slightly short of the controller near full reach. 0 = off."
+    },
+    {
+      "key": "settings.bodyTracking.kneeReachSoftness.title",
+      "value": "Knee Reach Easing"
+    },
+    {
+      "key": "settings.bodyTracking.kneeReachSoftness.title.tooltip",
+      "value": "How gently the knee eases into full extension. Higher starts easing earlier; the foot stops slightly short of its target near full reach. 0 = off."
     },
     {
       "key": "settings.bodyTracking.armPriorWeight.title",
@@ -3213,6 +3205,14 @@
     {
       "key": "settings.bodyTracking.vspineTorsoYawDeadzone.title.tooltip",
       "value": "How far you can turn your head before the torso follows."
+    },
+    {
+      "key": "settings.bodyTracking.vspineTorsoYawSoftZone.title.tooltip",
+      "value": "How far you can turn your head before the torso starts gently turning with it."
+    },
+    {
+      "key": "settings.bodyTracking.vspineTorsoYawSoftFollow.title.tooltip",
+      "value": "How quickly the torso gently turns with your head before the hard limit."
     },
     {
       "key": "settings.bodyTracking.vspineTorsoYawBlend.title.tooltip",
@@ -4319,6 +4319,18 @@
       "value": "Not allowed in this field"
     },
     {
+      "key": "keyboard.request.title",
+      "value": "Text request from {0}"
+    },
+    {
+      "key": "keyboard.request.warning.title",
+      "value": "A script is asking for text"
+    },
+    {
+      "key": "keyboard.request.warning",
+      "value": "{0} is asking, not Basis. Never type or paste a password here."
+    },
+    {
       "key": "menu.provider.calibration",
       "value": "Calibration"
     },
@@ -4601,6 +4613,50 @@
     {
       "key": "trackerLinking.trustSteamVRRoles.tooltip",
       "value": "Use the body role SteamVR reports for a tracker instead of working it out during calibration."
+    },
+    {
+      "key": "settings.tracker.steamvr.title",
+      "value": "SteamVR"
+    },
+    {
+      "key": "settings.tracker.steamvr.newestSdk",
+      "value": "Use Newest SteamVR SDK"
+    },
+    {
+      "key": "settings.tracker.steamvr.newestSdk.restart",
+      "value": "Use Newest SteamVR SDK (restart to apply)"
+    },
+    {
+      "key": "settings.tracker.steamvr.newestSdk.tooltip",
+      "value": "Adds the newest SteamVR eye tracking, for headsets like Steam Frame. Needs SteamVR 2.18 or newer, and Proton 11 or newer on Linux. Leave this off if your controllers or hands stop working."
+    },
+    {
+      "key": "settings.tracker.steamvr.newestSdk.restart.title",
+      "value": "Restart Basis?"
+    },
+    {
+      "key": "settings.tracker.steamvr.newestSdk.restart.prompt",
+      "value": "The SteamVR SDK change applies after a restart. Restart now?"
+    },
+    {
+      "key": "settings.tracker.steamvr.newestSdk.restart.now",
+      "value": "Restart Now"
+    },
+    {
+      "key": "settings.tracker.steamvr.newestSdk.restart.later",
+      "value": "Later"
+    },
+    {
+      "key": "settings.tracker.steamvr.eyeGazePrompt.title",
+      "value": "Turn On Eye Tracking?"
+    },
+    {
+      "key": "settings.tracker.steamvr.eyeGazePrompt.detected",
+      "value": "{0} has eye tracking."
+    },
+    {
+      "key": "settings.tracker.steamvr.eyeGazePrompt.body",
+      "value": "Basis reads it through the newest SteamVR SDK, which is off right now. Turn it on? It applies after a restart. If your controllers or hands stop working afterwards, turn off Use Newest SteamVR SDK in Settings under SteamVR."
     },
     {
       "key": "trackerLinking.ignoreHandTracking",
@@ -4895,14 +4951,6 @@
       "value": "Your VR floor looks about {0} too low. Basis corrected your size for it, but setting the floor in your VR software gives the best fit."
     },
     {
-      "key": "calibration.avatarNudge",
-      "value": "This Avatar's Size"
-    },
-    {
-      "key": "calibration.avatarNudge.tooltip",
-      "value": "Make just this avatar bigger or smaller. Remembered per avatar, so it never affects your measured size or any other avatar you wear. Use it when an avatar's proportions are too unusual for the automatic fit."
-    },
-    {
       "key": "calibration.refit.title",
       "value": "Fit updated"
     },
@@ -4913,22 +4961,6 @@
     {
       "key": "calibration.refit.height",
       "value": "Measured your height and resized the avatar to match ({0:F2} m to your eyes)."
-    },
-    {
-      "key": "settings.calibration.continuousBodyMeasurement",
-      "value": "Keep Measuring Me"
-    },
-    {
-      "key": "settings.calibration.continuousBodyMeasurement.tooltip",
-      "value": "Keep watching your real height and arm span while you play, and resize the avatar when a better measurement turns up. Your reach in particular can only be measured once you actually reach out, which you have rarely done at the moment an avatar loads. Turn this off to use only what was measured when you last calibrated."
-    },
-    {
-      "key": "settings.calibration.remeasureHeightOnCalibration",
-      "value": "Re-measure Me On Calibrate"
-    },
-    {
-      "key": "settings.calibration.remeasureHeightOnCalibration.tooltip",
-      "value": "Measure your height and arm span again every time you calibrate. Stand up straight and look ahead when you do, or the avatar will be sized from a slouch. Turn this off to keep your current size, so calibrating doesn't shift your view. Use Measure Me to update your size by hand."
     },
     {
       "key": "calibration.decreaseHeight",
@@ -5131,6 +5163,18 @@
       "value": "Sharing this avatar through the server did not work."
     },
     {
+      "key": "network.avatarRequest.title",
+      "value": "Share Your Avatar?"
+    },
+    {
+      "key": "network.avatarRequest.body",
+      "value": "{0} could not download your avatar. Share it with them through this server? They receive only the parts their device needs, and only while you are connected. If you say no, they keep seeing a placeholder."
+    },
+    {
+      "key": "network.avatarRequest.someone",
+      "value": "Someone"
+    },
+    {
       "key": "network.legacyServer.title",
       "value": "Server Out Of Date"
     },
@@ -5173,6 +5217,14 @@
     {
       "key": "menu.players.sortMode.platform",
       "value": "Platform"
+    },
+    {
+      "key": "menu.players.sortMode.performance",
+      "value": "Performance"
+    },
+    {
+      "key": "menu.players.avatarCost",
+      "value": "Avatar: {0} triangles, {1} materials, {2} textures"
     },
     {
       "key": "menu.players.sortMode.joinTime",
@@ -5689,6 +5741,70 @@
     {
       "key": "menu.individualPlayer.directConnection.tryAgain",
       "value": "Try Again"
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.declined",
+      "value": "Request Declined"
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.serverRefused",
+      "value": "Server Refused the Request"
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.declined",
+      "value": "They declined, or their game turned the request down for them. That happens when they have direct connections switched off, have you set to Always decline, or already had a request open with you. Voice and avatar still reach you through the server."
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.serverRefused",
+      "value": "The server turned the request down before it reached them. An admin may have locked direct connections on this server, one of you may be connected through something that can't make direct links (such as the web version), or too many requests are open at once. Voice and avatar still go through the server."
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.transportUnsupported",
+      "value": "Your connection to this server ({0}) can't open direct links. Nothing on your network needs fixing. Voice and avatar go through the server instead."
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.socketUnavailable",
+      "value": "Basis couldn't open a UDP port for the direct link on your computer. Something on your machine is blocking it.\nThings to try:\n• Allow Basis through your firewall and antivirus\n• Restart Basis, or close other apps that might be holding network ports\n• Work and school devices often don't allow this at all"
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.noServerEndpoint",
+      "value": "Basis lost track of the server address it needs to introduce you. Rejoin the server and try again."
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.noIntroduction",
+      "value": "The server never heard from both of you, which it needs before it can introduce you. Your attempt didn't leave your network, or theirs didn't leave theirs.\nThings to try:\n• Allow Basis through your firewall and antivirus, and ask them to do the same\n• Turn off any VPN or proxy on both ends\n• Try with someone else. If that works, the problem is on the other player's side"
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.handshakeTimedOut",
+      "value": "The server introduced you both, but traffic between your two networks never got through. The usual cause is a strict router (NAT) on one side. Mobile hotspots, providers that share one address between many customers (CGNAT), and work, school or university networks all behave like this.\nThings to try:\n• Turn on UPnP in your router settings, on both ends if you can\n• Turn off any VPN\n• Allow Basis through your firewall\n• Test with a third person. Whoever fails with everyone has the strict network"
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.lanHandshakeTimedOut",
+      "value": "You're on the same network and the server introduced you, but the two devices couldn't reach each other. A firewall on one of them is usually blocking it, or the Wi-Fi keeps devices apart (guest networks and client isolation do this).\nThings to try:\n• In Windows, set the network to Private and allow Basis through the firewall\n• Put both devices on the main network rather than a guest one\n• Try again with one device on a cable"
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.blockedAddress",
+      "value": "The server gave an address for the other player that Basis won't connect to ({0}). One of you is probably behind a provider that shares addresses between customers, or the server is reporting local addresses. Direct links won't work for this pair. The server keeps carrying voice and avatar."
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.encryption",
+      "value": "The two of you couldn't agree on encryption keys for the link. Usually one of you is on an older or newer version of Basis. Update both and try again."
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.linkStale",
+      "value": "The direct link connected, then traffic stopped arriving from the other player. Some routers close a link after a while, and some only let it work in one direction. The server is carrying this player's voice and avatar now. Try Again rebuilds the direct link."
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.peerNeverConfirmed",
+      "value": "You reached the other player, but their side never saw the link working. It probably works in one direction only, which points at a firewall or strict router on their end. The server is carrying this player's voice and avatar now."
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.why.reconnectExhausted",
+      "value": "The direct link worked earlier but couldn't be rebuilt after it dropped. One of your networks may have changed (a different Wi-Fi, a VPN turned on, a new address). The server is carrying this player now. Try Again once things have settled."
+    },
+    {
+      "key": "menu.individualPlayer.directConnection.details",
+      "value": "Details: {0} tries, {1} replies from the server, your direct port UDP {2}, server {3}. Every step is in your log file; search it for [P2P]."
     },
     {
       "key": "menu.individualPlayer.mute",
@@ -6531,6 +6647,10 @@
       "value": "Personal Mirror"
     },
     {
+      "key": "library.embedded.mediaPlaylist",
+      "value": "Media Playlist"
+    },
+    {
       "key": "library.noDescription",
       "value": "No description was provided."
     },
@@ -6585,6 +6705,22 @@
     {
       "key": "library.downloadForEveryone",
       "value": "Download for Everyone"
+    },
+    {
+      "key": "library.predownload.progress",
+      "value": "{0}: {1} of {2} ready, {3} left"
+    },
+    {
+      "key": "library.predownload.done",
+      "value": "{0}: all {1} ready"
+    },
+    {
+      "key": "library.predownload.failed",
+      "value": "{0}: {1} of {2} ready, {3} failed"
+    },
+    {
+      "key": "library.predownload.skipped",
+      "value": "{0}: {1} ready, {2} not responding"
     },
     {
       "key": "library.spawnedCount",
@@ -6699,6 +6835,10 @@
       "value": "Everyone (Pre-Download)"
     },
     {
+      "key": "library.networkType.synchronized",
+      "value": "Everyone (Load When Ready)"
+    },
+    {
       "key": "library.networkType.loadOnBoot",
       "value": "Load on Boot"
     },
@@ -6716,7 +6856,7 @@
     },
     {
       "key": "library.networkType.synchronized.description",
-      "value": "Downloads to all players, then spawns simultaneously once everyone is ready. Has a 5 minute timeout for slow connections."
+      "value": "Downloads to all players, then loads it for everyone at once when they are all ready. Players who stop responding are skipped, and it never waits longer than 5 minutes."
     },
     {
       "key": "library.networkType.loadOnBoot.description",
@@ -6797,6 +6937,30 @@
     {
       "key": "library.instantiated.pending.cancel.tooltip",
       "value": "Cancel this load. Networked items are removed for everyone; local items stop downloading."
+    },
+    {
+      "key": "library.instantiated.predownload.downloading",
+      "value": "Downloading {0}%"
+    },
+    {
+      "key": "library.instantiated.predownload.downloadingCounts",
+      "value": "Downloading {0}%, {1} of {2} players ready"
+    },
+    {
+      "key": "library.instantiated.predownload.waiting",
+      "value": "Downloaded, waiting on {0} of {1} players"
+    },
+    {
+      "key": "library.instantiated.predownload.failedWaiting",
+      "value": "Download failed here, waiting on {0} of {1} players"
+    },
+    {
+      "key": "library.instantiated.predownload.cancel.tooltip",
+      "value": "Cancel this for everyone."
+    },
+    {
+      "key": "library.instantiated.predownload.cancel.disabled",
+      "value": "Only an admin or the player who started this can cancel it."
     },
     {
       "key": "library.shareable.avatar",
@@ -7216,7 +7380,7 @@
     },
     {
       "key": "settings.tab.myavatar",
-      "value": "Avatar Customization"
+      "value": "Avatar Options"
     },
     {
       "key": "settings.tab.downloadsurls",
@@ -7309,6 +7473,14 @@
     {
       "key": "settings.general.jiggleGrabInteractions.tooltip",
       "value": "Allow grabbing and pulling jiggle physics (hair, tails, and similar) between you and other players. Turning this off means you never grab anyone and nobody's grabs affect you. Per-player permission lives in each player's panel."
+    },
+    {
+      "key": "settings.general.weatherWindMovesJiggle",
+      "value": "Wind Moves Jiggle"
+    },
+    {
+      "key": "settings.general.weatherWindMovesJiggle.tooltip",
+      "value": "Lets a world's wind blow hair, tails and other jiggle physics on every avatar. Sheltered spots only get a light breeze."
     },
     {
       "key": "settings.general.contactsFromOthers",
@@ -7541,6 +7713,38 @@
     {
       "key": "settings.general.language.title",
       "value": "Language"
+    },
+    {
+      "key": "settings.general.cjkGlyphStyle",
+      "value": "Chinese / Japanese / Korean Characters"
+    },
+    {
+      "key": "settings.general.cjkGlyphStyle.tooltip",
+      "value": "Chinese, Japanese and Korean share many characters that are drawn differently in each language, and Hong Kong and Taiwan differ too. This picks which forms to use when the text itself doesn't tell. Auto follows your menu language, then your system language and region. Messages and names that contain kana or Hangul always use Japanese or Korean forms."
+    },
+    {
+      "key": "settings.general.cjkGlyphStyle.auto",
+      "value": "Auto"
+    },
+    {
+      "key": "settings.general.cjkGlyphStyle.ja",
+      "value": "日本語 (Japanese)"
+    },
+    {
+      "key": "settings.general.cjkGlyphStyle.zhHans",
+      "value": "简体中文 (Simplified Chinese)"
+    },
+    {
+      "key": "settings.general.cjkGlyphStyle.zhHant",
+      "value": "繁體中文 台灣 (Traditional Chinese, Taiwan)"
+    },
+    {
+      "key": "settings.general.cjkGlyphStyle.zhHK",
+      "value": "繁體中文 香港 (Traditional Chinese, Hong Kong)"
+    },
+    {
+      "key": "settings.general.cjkGlyphStyle.ko",
+      "value": "한국어 (Korean)"
     },
     {
       "key": "settings.general.language.description",
@@ -8863,22 +9067,6 @@
       "value": "Bounce light from everything on screen, avatars included, onto everything else. Expensive, especially in VR, so it is off by default. When off, worlds cannot switch it on for you."
     },
     {
-      "key": "settings.graphics.gi.preset",
-      "value": "GI Preset"
-    },
-    {
-      "key": "settings.graphics.gi.preset.tooltip",
-      "value": "Sets Intensity, Saturation and Emitter Intensity together. Natural is each at its own default; Unnatural pushes all three to the extreme end of their range for a stylised look."
-    },
-    {
-      "key": "settings.graphics.gi.preset.natural",
-      "value": "Natural"
-    },
-    {
-      "key": "settings.graphics.gi.preset.unnatural",
-      "value": "Unnatural"
-    },
-    {
       "key": "settings.graphics.gi.mode",
       "value": "GI Mode"
     },
@@ -8893,14 +9081,6 @@
     {
       "key": "settings.graphics.gi.mode.rayTraced",
       "value": "Ray Traced"
-    },
-    {
-      "key": "settings.graphics.gi.bounceFeedback",
-      "value": "Bounce Strength"
-    },
-    {
-      "key": "settings.graphics.gi.bounceFeedback.tooltip",
-      "value": "How much of the light that has already bounced may bounce again. At zero every surface gets a single bounce; higher carries light further into corners and around doorways, settling over a few frames. Needs the temporal filter."
     },
     {
       "key": "settings.graphics.gi.worldSpace",
@@ -9076,19 +9256,7 @@
     },
     {
       "key": "settings.graphics.gi.resolution.tooltip",
-      "value": "Resolution the bounce is traced at. Bounce light is soft, so Half looks near identical to Full for a quarter of the cost. Photos are always taken at Full."
-    },
-    {
-      "key": "settings.graphics.gi.resolution.full",
-      "value": "Full"
-    },
-    {
-      "key": "settings.graphics.gi.resolution.half",
-      "value": "Half"
-    },
-    {
-      "key": "settings.graphics.gi.resolution.quarter",
-      "value": "Quarter"
+      "value": "Resolution the bounce is traced at, shown in pixels. Bounce light is soft, so lower steps look close to Full for a fraction of the cost. The steps between Full and Half need the path tracer; other modes round them to the nearest whole step. Photos are always taken at Full."
     },
     {
       "key": "settings.graphics.gi.intensity",
@@ -9121,14 +9289,6 @@
     {
       "key": "settings.graphics.gi.rayLength.tooltip",
       "value": "How far, in metres, a ray looks for something to bounce off. Longer picks up light from across a room and costs more per ray."
-    },
-    {
-      "key": "settings.graphics.gi.smoothing",
-      "value": "Smoothing"
-    },
-    {
-      "key": "settings.graphics.gi.smoothing.tooltip",
-      "value": "Width of the edge-aware blur applied to the bounce. Higher hides more of the sampling pattern and softens detail."
     },
     {
       "key": "settings.graphics.gi.wideBlur",
@@ -9181,6 +9341,94 @@
     {
       "key": "settings.graphics.gi.fallback.probe",
       "value": "Reflection Probe"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerBackend",
+      "value": "Path Tracer Backend"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerBackend.tooltip",
+      "value": "Which graphics API the path tracer process uses. DirectX is the default on Windows; Vulkan is the same tracer that runs on Linux, and gives the same picture."
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerBackend.directx",
+      "value": "DirectX"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerBackend.vulkan",
+      "value": "Vulkan"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerGpu",
+      "value": "Path Tracer GPU"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerGpu.tooltip",
+      "value": "Which graphics card runs the path tracer. A second card takes the tracing work off the card that draws the game, at the cost of copying each frame between them, which adds a little delay to lighting changes. DirectX backend only."
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerInProcess",
+      "value": "Run Path Tracer Inside Basis"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerInProcess.tooltip",
+      "value": "DirectX only. Runs the path tracer inside the game process and shares its textures directly instead of copying them from a separate tracer process. Saves a copy, but stutters when the tracer falls behind. Off uses the separate process."
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerGpu.sameAsGame",
+      "value": "Same As Game"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRays",
+      "value": "Path Tracer Rays"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRays.tooltip",
+      "value": "Rays traced per pixel by the path tracer. More rays give smoother, more stable lighting and cost more GPU time. Auto follows the quality preset."
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRays.auto",
+      "value": "Auto"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRays.2",
+      "value": "2"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRays.4",
+      "value": "4"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRays.8",
+      "value": "8"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRays.16",
+      "value": "16"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRays.32",
+      "value": "32"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerAvatarRays",
+      "value": "Path Tracer Avatar Rays"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerAvatarRays.tooltip",
+      "value": "Extra rays traced for every pixel on an avatar. Avatars move, so the shared lighting cache is a poor fit for them; more rays give them cleaner, more accurate bounce light and cost GPU time only where avatars are on screen."
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRestir",
+      "value": "Reuse Bounce Samples (ReSTIR GI)"
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerRestir.tooltip",
+      "value": "Path Traced only. Every pixel traces its own bounce ray and shares what it found with its neighbours and the next frames, instead of reading the shared lighting cache. Corners, contacts and small objects get much more accurate bounce light, at extra GPU cost. Lightmapped surfaces keep their baked light."
+    },
+    {
+      "key": "settings.graphics.gi.pathTracerAvatarRays.off",
+      "value": "Off"
     },
     {
       "key": "settings.graphics.gi.ignoreBakedEmission",
@@ -9243,8 +9491,8 @@
       "value": "Basis"
     },
     {
-      "key": "settings.graphics.solution.unity",
-      "value": "Unity"
+      "key": "settings.graphics.solution.builtin",
+      "value": "Builtin"
     },
     {
       "key": "settings.graphics.gi.solution",
@@ -9311,6 +9559,14 @@
       "value": "Traces the world itself, including what is off screen. Needs DirectX 12 and a graphics card with hardware ray tracing, such as NVIDIA RTX; anywhere else it runs as Screen Space."
     },
     {
+      "key": "settings.graphics.gi.mode.pathTracedBaked",
+      "value": "Path Traced + Baked (DX12)"
+    },
+    {
+      "key": "settings.graphics.gi.mode.pathTracedBaked.tooltip",
+      "value": "Keeps the world's baked lighting and path traces only what the bake can't know: avatars, moving objects, avatar glow and realtime lights. Much cheaper than full path tracing in lightmapped worlds. Works like Path Traced in worlds without baked lighting."
+    },
+    {
       "key": "settings.graphics.rtao.mode.screenSpace.tooltip",
       "value": "Estimates occlusion from what the camera already drew. Runs on any graphics card, DirectX 11 included."
     },
@@ -9319,667 +9575,667 @@
       "value": "Traces the real scene. Needs DirectX 12 and a graphics card with hardware ray tracing, such as NVIDIA RTX; anywhere else it runs as Screen Space."
     },
     {
-      "key": "settings.graphics.unity.option.low",
+      "key": "settings.graphics.builtin.option.low",
       "value": "Low"
     },
     {
-      "key": "settings.graphics.unity.option.medium",
+      "key": "settings.graphics.builtin.option.medium",
       "value": "Medium"
     },
     {
-      "key": "settings.graphics.unity.option.high",
+      "key": "settings.graphics.builtin.option.high",
       "value": "High"
     },
     {
-      "key": "settings.graphics.unity.option.ultra",
+      "key": "settings.graphics.builtin.option.ultra",
       "value": "Ultra"
     },
     {
-      "key": "settings.graphics.unity.option.custom",
+      "key": "settings.graphics.builtin.option.custom",
       "value": "Custom"
     },
     {
-      "key": "settings.graphics.unity.option.full",
+      "key": "settings.graphics.builtin.option.full",
       "value": "Full"
     },
     {
-      "key": "settings.graphics.unity.option.half",
+      "key": "settings.graphics.builtin.option.half",
       "value": "Half"
     },
     {
-      "key": "settings.graphics.unity.option.quarter",
+      "key": "settings.graphics.builtin.option.quarter",
       "value": "Quarter"
     },
     {
-      "key": "settings.graphics.unity.option.off",
+      "key": "settings.graphics.builtin.option.off",
       "value": "Off"
     },
     {
-      "key": "settings.graphics.unity.option.auto",
+      "key": "settings.graphics.builtin.option.auto",
       "value": "Auto"
     },
     {
-      "key": "settings.graphics.unity.option.on",
+      "key": "settings.graphics.builtin.option.on",
       "value": "On"
     },
     {
-      "key": "settings.graphics.unity.ssao.mode.ssao",
+      "key": "settings.graphics.builtin.ssao.mode.ssao",
       "value": "SSAO"
     },
     {
-      "key": "settings.graphics.unity.ssao.mode.gtao",
+      "key": "settings.graphics.builtin.ssao.mode.gtao",
       "value": "GTAO"
     },
     {
-      "key": "settings.graphics.unity.ssao.noise.blueNoise",
+      "key": "settings.graphics.builtin.ssao.noise.blueNoise",
       "value": "Blue Noise"
     },
     {
-      "key": "settings.graphics.unity.ssao.noise.interleavedGradient",
+      "key": "settings.graphics.builtin.ssao.noise.interleavedGradient",
       "value": "Interleaved Gradient"
     },
     {
-      "key": "settings.graphics.unity.ssao.spatialFilter.bilateral",
+      "key": "settings.graphics.builtin.ssao.spatialFilter.bilateral",
       "value": "Bilateral"
     },
     {
-      "key": "settings.graphics.unity.ssao.spatialFilter.box",
+      "key": "settings.graphics.builtin.ssao.spatialFilter.box",
       "value": "Box"
     },
     {
-      "key": "settings.graphics.unity.ssao.depthSource.depth",
+      "key": "settings.graphics.builtin.ssao.depthSource.depth",
       "value": "Depth"
     },
     {
-      "key": "settings.graphics.unity.ssao.depthSource.depthNormals",
+      "key": "settings.graphics.builtin.ssao.depthSource.depthNormals",
       "value": "Depth Normals"
     },
     {
-      "key": "settings.graphics.unity.ssao.blurQuality.low",
+      "key": "settings.graphics.builtin.ssao.blurQuality.low",
       "value": "Low (Kawase)"
     },
     {
-      "key": "settings.graphics.unity.ssao.blurQuality.medium",
+      "key": "settings.graphics.builtin.ssao.blurQuality.medium",
       "value": "Medium (Gaussian)"
     },
     {
-      "key": "settings.graphics.unity.ssao.blurQuality.high",
+      "key": "settings.graphics.builtin.ssao.blurQuality.high",
       "value": "High (Bilateral)"
     },
     {
-      "key": "settings.graphics.unity.ssr.preset.fast",
+      "key": "settings.graphics.builtin.ssr.preset.fast",
       "value": "Fast"
     },
     {
-      "key": "settings.graphics.unity.ssr.preset.balanced",
+      "key": "settings.graphics.builtin.ssr.preset.balanced",
       "value": "Balanced"
     },
     {
-      "key": "settings.graphics.unity.ssr.preset.highQuality",
+      "key": "settings.graphics.builtin.ssr.preset.highQuality",
       "value": "High Quality"
     },
     {
-      "key": "settings.graphics.unity.ssr.preset.bestQuality",
+      "key": "settings.graphics.builtin.ssr.preset.bestQuality",
       "value": "Best Quality"
     },
     {
-      "key": "settings.graphics.unity.ssr.upscaling.bilinear",
+      "key": "settings.graphics.builtin.ssr.upscaling.bilinear",
       "value": "Bilinear"
     },
     {
-      "key": "settings.graphics.unity.ssr.upscaling.bilateral",
+      "key": "settings.graphics.builtin.ssr.upscaling.bilateral",
       "value": "Bilateral"
     },
     {
-      "key": "settings.graphics.unity.ssr.marching.linear",
+      "key": "settings.graphics.builtin.ssr.marching.linear",
       "value": "Linear"
     },
     {
-      "key": "settings.graphics.unity.ssr.marching.hierarchical",
+      "key": "settings.graphics.builtin.ssr.marching.hierarchical",
       "value": "Hierarchical"
     },
     {
-      "key": "settings.graphics.unity.ssr.roughnessFilter.boxBlur",
+      "key": "settings.graphics.builtin.ssr.roughnessFilter.boxBlur",
       "value": "Box Blur"
     },
     {
-      "key": "settings.graphics.unity.ssr.roughnessFilter.gaussianBlur",
+      "key": "settings.graphics.builtin.ssr.roughnessFilter.gaussianBlur",
       "value": "Gaussian Blur"
     },
     {
-      "key": "settings.graphics.unity.ssao.mode",
+      "key": "settings.graphics.builtin.ssao.mode",
       "value": "Method"
     },
     {
-      "key": "settings.graphics.unity.ssao.mode.tooltip",
+      "key": "settings.graphics.builtin.ssao.mode.tooltip",
       "value": "GTAO is Unity's newer horizon based ambient occlusion and looks more accurate. SSAO is the older, cheaper method."
     },
     {
-      "key": "settings.graphics.unity.ssao.noise",
+      "key": "settings.graphics.builtin.ssao.noise",
       "value": "Sampling Noise"
     },
     {
-      "key": "settings.graphics.unity.ssao.noise.tooltip",
+      "key": "settings.graphics.builtin.ssao.noise.tooltip",
       "value": "Interleaved Gradient gives a steady, still pattern. Blue Noise changes every frame, which looks softer in motion and costs slightly more."
     },
     {
-      "key": "settings.graphics.unity.ssao.intensity",
+      "key": "settings.graphics.builtin.ssao.intensity",
       "value": "Intensity"
     },
     {
-      "key": "settings.graphics.unity.ssao.intensity.tooltip",
+      "key": "settings.graphics.builtin.ssao.intensity.tooltip",
       "value": "How dark the occlusion gets."
     },
     {
-      "key": "settings.graphics.unity.ssao.radius",
+      "key": "settings.graphics.builtin.ssao.radius",
       "value": "Radius"
     },
     {
-      "key": "settings.graphics.unity.ssao.radius.tooltip",
+      "key": "settings.graphics.builtin.ssao.radius.tooltip",
       "value": "How far, in metres, each surface looks for nearby geometry that blocks light. Larger reaches further and costs more."
     },
     {
-      "key": "settings.graphics.unity.ssao.falloffDistance",
+      "key": "settings.graphics.builtin.ssao.falloffDistance",
       "value": "Falloff Distance"
     },
     {
-      "key": "settings.graphics.unity.ssao.falloffDistance.tooltip",
+      "key": "settings.graphics.builtin.ssao.falloffDistance.tooltip",
       "value": "How far from the camera, in metres, occlusion is drawn before it fades out."
     },
     {
-      "key": "settings.graphics.unity.ssao.afterOpaque",
+      "key": "settings.graphics.builtin.ssao.afterOpaque",
       "value": "Apply After Opaque"
     },
     {
-      "key": "settings.graphics.unity.ssao.afterOpaque.tooltip",
+      "key": "settings.graphics.builtin.ssao.afterOpaque.tooltip",
       "value": "Multiplies occlusion onto the finished opaque image instead of feeding it into the lighting, so it also reaches shaders that ignore Unity's occlusion."
     },
     {
-      "key": "settings.graphics.unity.ssao.directLightingStrength",
+      "key": "settings.graphics.builtin.ssao.directLightingStrength",
       "value": "Direct Lighting Strength"
     },
     {
-      "key": "settings.graphics.unity.ssao.directLightingStrength.tooltip",
+      "key": "settings.graphics.builtin.ssao.directLightingStrength.tooltip",
       "value": "How much occlusion also darkens light coming straight from light sources."
     },
     {
-      "key": "settings.graphics.unity.ssao.minimumRadius",
+      "key": "settings.graphics.builtin.ssao.minimumRadius",
       "value": "Minimum Radius (Pixels)"
     },
     {
-      "key": "settings.graphics.unity.ssao.minimumRadius.tooltip",
+      "key": "settings.graphics.builtin.ssao.minimumRadius.tooltip",
       "value": "Keeps GTAO visible far away by never letting its radius shrink below this many pixels on screen."
     },
     {
-      "key": "settings.graphics.unity.ssao.computeShader",
+      "key": "settings.graphics.builtin.ssao.computeShader",
       "value": "Compute Shader"
     },
     {
-      "key": "settings.graphics.unity.ssao.computeShader.tooltip",
+      "key": "settings.graphics.builtin.ssao.computeShader.tooltip",
       "value": "Auto runs GTAO as a compute shader wherever it can, which adds the spatial and temporal filters and the direction and step counts, and as a fragment shader in VR, where Unity's compute version cannot draw both eyes. On and Off force the choice."
     },
     {
-      "key": "settings.graphics.unity.ssao.spatialFilter",
+      "key": "settings.graphics.builtin.ssao.spatialFilter",
       "value": "Spatial Filter"
     },
     {
-      "key": "settings.graphics.unity.ssao.spatialFilter.tooltip",
+      "key": "settings.graphics.builtin.ssao.spatialFilter.tooltip",
       "value": "How compute GTAO is smoothed. Bilateral keeps edges sharp; Box is cheaper."
     },
     {
-      "key": "settings.graphics.unity.ssao.quality",
+      "key": "settings.graphics.builtin.ssao.quality",
       "value": "Quality"
     },
     {
-      "key": "settings.graphics.unity.ssao.quality.tooltip",
+      "key": "settings.graphics.builtin.ssao.quality.tooltip",
       "value": "Low, Medium and High use Unity's own sample, blur and resolution settings. Custom unlocks them below."
     },
     {
-      "key": "settings.graphics.unity.ssao.depthSource",
+      "key": "settings.graphics.builtin.ssao.depthSource",
       "value": "Depth Source"
     },
     {
-      "key": "settings.graphics.unity.ssao.depthSource.tooltip",
+      "key": "settings.graphics.builtin.ssao.depthSource.tooltip",
       "value": "Depth Normals reads real surface normals from an extra prepass. Depth rebuilds them from the depth buffer, which is cheaper but less exact."
     },
     {
-      "key": "settings.graphics.unity.ssao.normalQuality",
+      "key": "settings.graphics.builtin.ssao.normalQuality",
       "value": "Normal Quality"
     },
     {
-      "key": "settings.graphics.unity.ssao.normalQuality.tooltip",
+      "key": "settings.graphics.builtin.ssao.normalQuality.tooltip",
       "value": "How many depth samples rebuild each normal when Depth Source is Depth."
     },
     {
-      "key": "settings.graphics.unity.ssao.downsample",
+      "key": "settings.graphics.builtin.ssao.downsample",
       "value": "Downsample"
     },
     {
-      "key": "settings.graphics.unity.ssao.downsample.tooltip",
+      "key": "settings.graphics.builtin.ssao.downsample.tooltip",
       "value": "Computes occlusion at half resolution. Faster and softer."
     },
     {
-      "key": "settings.graphics.unity.ssao.blurQuality",
+      "key": "settings.graphics.builtin.ssao.blurQuality",
       "value": "Blur Quality"
     },
     {
-      "key": "settings.graphics.unity.ssao.blurQuality.tooltip",
+      "key": "settings.graphics.builtin.ssao.blurQuality.tooltip",
       "value": "How the noise is smoothed. High keeps edges sharp and costs the most."
     },
     {
-      "key": "settings.graphics.unity.ssao.sampleCount",
+      "key": "settings.graphics.builtin.ssao.sampleCount",
       "value": "Sample Count"
     },
     {
-      "key": "settings.graphics.unity.ssao.sampleCount.tooltip",
+      "key": "settings.graphics.builtin.ssao.sampleCount.tooltip",
       "value": "How many samples each pixel takes. More is smoother and slower."
     },
     {
-      "key": "settings.graphics.unity.ssao.directionCount",
+      "key": "settings.graphics.builtin.ssao.directionCount",
       "value": "Direction Count"
     },
     {
-      "key": "settings.graphics.unity.ssao.directionCount.tooltip",
+      "key": "settings.graphics.builtin.ssao.directionCount.tooltip",
       "value": "How many directions compute GTAO searches around each pixel."
     },
     {
-      "key": "settings.graphics.unity.ssao.stepCount",
+      "key": "settings.graphics.builtin.ssao.stepCount",
       "value": "Step Count"
     },
     {
-      "key": "settings.graphics.unity.ssao.stepCount.tooltip",
+      "key": "settings.graphics.builtin.ssao.stepCount.tooltip",
       "value": "How many steps compute GTAO takes along each direction."
     },
     {
-      "key": "settings.graphics.unity.ssao.temporalFilter",
+      "key": "settings.graphics.builtin.ssao.temporalFilter",
       "value": "Temporal Filter"
     },
     {
-      "key": "settings.graphics.unity.ssao.temporalFilter.tooltip",
+      "key": "settings.graphics.builtin.ssao.temporalFilter.tooltip",
       "value": "Blends occlusion across frames to remove noise. Can leave trails behind fast movement."
     },
     {
-      "key": "settings.graphics.unity.ssao.ghostingMitigation",
+      "key": "settings.graphics.builtin.ssao.ghostingMitigation",
       "value": "Ghosting Mitigation"
     },
     {
-      "key": "settings.graphics.unity.ssao.ghostingMitigation.tooltip",
+      "key": "settings.graphics.builtin.ssao.ghostingMitigation.tooltip",
       "value": "How readily old frames are discarded when things move. Higher leaves fewer trails but more noise."
     },
     {
-      "key": "settings.graphics.unity.ssao.historyLength",
+      "key": "settings.graphics.builtin.ssao.historyLength",
       "value": "History Length"
     },
     {
-      "key": "settings.graphics.unity.ssao.historyLength.tooltip",
+      "key": "settings.graphics.builtin.ssao.historyLength.tooltip",
       "value": "How much past frames contribute. Higher is smoother and trails more."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.quality",
+      "key": "settings.graphics.builtin.surfaceCache.quality",
       "value": "Quality"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.quality.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.quality.tooltip",
       "value": "Low to Ultra use Unity's own sampling, filtering and resolution settings. Custom unlocks them below."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.intensity",
+      "key": "settings.graphics.builtin.surfaceCache.intensity",
       "value": "Intensity"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.intensity.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.intensity.tooltip",
       "value": "Scales the bounced light Unity's global illumination adds."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.volumeSize",
+      "key": "settings.graphics.builtin.surfaceCache.volumeSize",
       "value": "Volume Size"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.volumeSize.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.volumeSize.tooltip",
       "value": "How far, in metres, the lighting cache reaches around you."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.volumeResolution",
+      "key": "settings.graphics.builtin.surfaceCache.volumeResolution",
       "value": "Volume Resolution"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.volumeResolution.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.volumeResolution.tooltip",
       "value": "Detail of the lighting cache. Higher holds finer lighting and uses more memory; changing it rebuilds the cache."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.cascadeCount",
+      "key": "settings.graphics.builtin.surfaceCache.cascadeCount",
       "value": "Cascade Count"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.cascadeCount.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.cascadeCount.tooltip",
       "value": "How many nested cache volumes extend its reach. Changing it rebuilds the cache."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.distanceFallback",
+      "key": "settings.graphics.builtin.surfaceCache.distanceFallback",
       "value": "Distance Fallback"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.distanceFallback.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.distanceFallback.tooltip",
       "value": "Lights the far distance with a probe built from the sky and environment."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.patchWarping",
+      "key": "settings.graphics.builtin.surfaceCache.patchWarping",
       "value": "Patch Warping"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.patchWarping.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.patchWarping.tooltip",
       "value": "Reduces flickering on flat surfaces that line up with the cache grid, such as floors."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.sampleCount",
+      "key": "settings.graphics.builtin.surfaceCache.sampleCount",
       "value": "Sample Count"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.sampleCount.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.sampleCount.tooltip",
       "value": "Rays traced for each cache patch per frame. More is cleaner and slower."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.warmUpMultiplier",
+      "key": "settings.graphics.builtin.surfaceCache.warmUpMultiplier",
       "value": "Warm-Up Multiplier"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.warmUpMultiplier.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.warmUpMultiplier.tooltip",
       "value": "Extra samples for newly seen surfaces, so lighting settles faster as you move."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.multiBounce",
+      "key": "settings.graphics.builtin.surfaceCache.multiBounce",
       "value": "Multi-Bounce"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.multiBounce.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.multiBounce.tooltip",
       "value": "Lets light bounce more than once."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.bouncePatchAllocation",
+      "key": "settings.graphics.builtin.surfaceCache.bouncePatchAllocation",
       "value": "Bounce Patch Allocation"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.bouncePatchAllocation.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.bouncePatchAllocation.tooltip",
       "value": "Creates cache patches where bounced rays land when none exist yet, at extra cost."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.defragCount",
+      "key": "settings.graphics.builtin.surfaceCache.defragCount",
       "value": "Defrag Count"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.defragCount.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.defragCount.tooltip",
       "value": "Cache patches tidied up each frame."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.temporalSmoothing",
+      "key": "settings.graphics.builtin.surfaceCache.temporalSmoothing",
       "value": "Temporal Smoothing"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.temporalSmoothing.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.temporalSmoothing.tooltip",
       "value": "How much each patch keeps its earlier lighting. Higher is steadier but reacts more slowly."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.spatialFilter",
+      "key": "settings.graphics.builtin.surfaceCache.spatialFilter",
       "value": "Spatial Filter"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.spatialFilter.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.spatialFilter.tooltip",
       "value": "Blends each patch with its neighbours to reduce noise."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.spatialSampleCount",
+      "key": "settings.graphics.builtin.surfaceCache.spatialSampleCount",
       "value": "Spatial Samples"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.spatialSampleCount.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.spatialSampleCount.tooltip",
       "value": "Neighbouring patches blended for each patch."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.spatialRadius",
+      "key": "settings.graphics.builtin.surfaceCache.spatialRadius",
       "value": "Spatial Radius"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.spatialRadius.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.spatialRadius.tooltip",
       "value": "How far, in metres, the spatial filter reaches."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.postTemporal",
+      "key": "settings.graphics.builtin.surfaceCache.postTemporal",
       "value": "Post Temporal Filter"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.postTemporal.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.postTemporal.tooltip",
       "value": "An extra smoothing pass over time for steadier lighting."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.lookupSampleCount",
+      "key": "settings.graphics.builtin.surfaceCache.lookupSampleCount",
       "value": "Lookup Samples"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.lookupSampleCount.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.lookupSampleCount.tooltip",
       "value": "Samples used to read the cache for each pixel on screen."
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.denoisingPasses",
+      "key": "settings.graphics.builtin.surfaceCache.denoisingPasses",
       "value": "Denoising Passes"
     },
     {
-      "key": "settings.graphics.unity.surfaceCache.denoisingPasses.tooltip",
+      "key": "settings.graphics.builtin.surfaceCache.denoisingPasses.tooltip",
       "value": "Smoothing passes on screen. More removes noise at extra cost."
     },
     {
-      "key": "settings.graphics.unity.ssr.preset",
+      "key": "settings.graphics.builtin.ssr.preset",
       "value": "Performance Preset"
     },
     {
-      "key": "settings.graphics.unity.ssr.preset.tooltip",
+      "key": "settings.graphics.builtin.ssr.preset.tooltip",
       "value": "Fast to Best Quality use Unity's own resolution, marching and ray settings. Custom unlocks them below."
     },
     {
-      "key": "settings.graphics.unity.ssr.resolution",
+      "key": "settings.graphics.builtin.ssr.resolution",
       "value": "Resolution"
     },
     {
-      "key": "settings.graphics.unity.ssr.resolution.tooltip",
+      "key": "settings.graphics.builtin.ssr.resolution.tooltip",
       "value": "Resolution reflections are traced at. Lower is faster and blurrier."
     },
     {
-      "key": "settings.graphics.unity.ssr.upscaling",
+      "key": "settings.graphics.builtin.ssr.upscaling",
       "value": "Upscaling"
     },
     {
-      "key": "settings.graphics.unity.ssr.upscaling.tooltip",
+      "key": "settings.graphics.builtin.ssr.upscaling.tooltip",
       "value": "How lower resolution reflections are scaled up. Bilateral is sharper and costs more."
     },
     {
-      "key": "settings.graphics.unity.ssr.maxRaySteps",
+      "key": "settings.graphics.builtin.ssr.maxRaySteps",
       "value": "Max Ray Steps"
     },
     {
-      "key": "settings.graphics.unity.ssr.maxRaySteps.tooltip",
+      "key": "settings.graphics.builtin.ssr.maxRaySteps.tooltip",
       "value": "Steps each reflection ray may take. More finds more hits and costs more."
     },
     {
-      "key": "settings.graphics.unity.ssr.objectThickness",
+      "key": "settings.graphics.builtin.ssr.objectThickness",
       "value": "Object Thickness"
     },
     {
-      "key": "settings.graphics.unity.ssr.objectThickness.tooltip",
+      "key": "settings.graphics.builtin.ssr.objectThickness.tooltip",
       "value": "How close a ray must pass to the depth buffer to count as a hit. Higher hides shimmer but is less accurate."
     },
     {
-      "key": "settings.graphics.unity.ssr.marching",
+      "key": "settings.graphics.builtin.ssr.marching",
       "value": "Marching Method"
     },
     {
-      "key": "settings.graphics.unity.ssr.marching.tooltip",
+      "key": "settings.graphics.builtin.ssr.marching.tooltip",
       "value": "Hierarchical skips through a depth pyramid and stays accurate at high step counts. Linear is cheaper and suits low step counts."
     },
     {
-      "key": "settings.graphics.unity.ssr.maxRayLength",
+      "key": "settings.graphics.builtin.ssr.maxRayLength",
       "value": "Max Ray Length"
     },
     {
-      "key": "settings.graphics.unity.ssr.maxRayLength.tooltip",
+      "key": "settings.graphics.builtin.ssr.maxRayLength.tooltip",
       "value": "How far, in metres, a ray travels with Linear marching."
     },
     {
-      "key": "settings.graphics.unity.ssr.hitRefinementSteps",
+      "key": "settings.graphics.builtin.ssr.hitRefinementSteps",
       "value": "Hit Refinement Steps"
     },
     {
-      "key": "settings.graphics.unity.ssr.hitRefinementSteps.tooltip",
+      "key": "settings.graphics.builtin.ssr.hitRefinementSteps.tooltip",
       "value": "Extra search steps at the end of each ray that close gaps and stair-stepping."
     },
     {
-      "key": "settings.graphics.unity.ssr.finalThicknessMultiplier",
+      "key": "settings.graphics.builtin.ssr.finalThicknessMultiplier",
       "value": "Final Thickness Multiplier"
     },
     {
-      "key": "settings.graphics.unity.ssr.finalThicknessMultiplier.tooltip",
+      "key": "settings.graphics.builtin.ssr.finalThicknessMultiplier.tooltip",
       "value": "Tightens the hit test during refinement for more precise contact."
     },
     {
-      "key": "settings.graphics.unity.ssr.transparents",
+      "key": "settings.graphics.builtin.ssr.transparents",
       "value": "Reflect Transparent Objects"
     },
     {
-      "key": "settings.graphics.unity.ssr.transparents.tooltip",
+      "key": "settings.graphics.builtin.ssr.transparents.tooltip",
       "value": "Includes transparent objects in reflections, at the cost of an extra pass."
     },
     {
-      "key": "settings.graphics.unity.ssr.strength",
+      "key": "settings.graphics.builtin.ssr.strength",
       "value": "Strength"
     },
     {
-      "key": "settings.graphics.unity.ssr.strength.tooltip",
+      "key": "settings.graphics.builtin.ssr.strength.tooltip",
       "value": "Overall strength of the reflections."
     },
     {
-      "key": "settings.graphics.unity.ssr.clampColor",
+      "key": "settings.graphics.builtin.ssr.clampColor",
       "value": "Clamp Bright Reflections"
     },
     {
-      "key": "settings.graphics.unity.ssr.clampColor.tooltip",
+      "key": "settings.graphics.builtin.ssr.clampColor.tooltip",
       "value": "Limits how bright a reflected pixel can get, which stops bright speckles."
     },
     {
-      "key": "settings.graphics.unity.ssr.maxColor",
+      "key": "settings.graphics.builtin.ssr.maxColor",
       "value": "Max Brightness"
     },
     {
-      "key": "settings.graphics.unity.ssr.maxColor.tooltip",
+      "key": "settings.graphics.builtin.ssr.maxColor.tooltip",
       "value": "The brightest a reflected pixel may be while clamping is on."
     },
     {
-      "key": "settings.graphics.unity.ssr.roughnessFilter",
+      "key": "settings.graphics.builtin.ssr.roughnessFilter",
       "value": "Rough Reflections"
     },
     {
-      "key": "settings.graphics.unity.ssr.roughnessFilter.tooltip",
+      "key": "settings.graphics.builtin.ssr.roughnessFilter.tooltip",
       "value": "How rough surfaces blur what they reflect. Off makes every reflection a sharp mirror and is cheapest."
     },
     {
-      "key": "settings.graphics.unity.ssr.roughnessScale",
+      "key": "settings.graphics.builtin.ssr.roughnessScale",
       "value": "Roughness Scale"
     },
     {
-      "key": "settings.graphics.unity.ssr.roughnessScale.tooltip",
+      "key": "settings.graphics.builtin.ssr.roughnessScale.tooltip",
       "value": "Makes rough reflections sharper below zero and blurrier above it."
     },
     {
-      "key": "settings.graphics.unity.ssr.contactHardening",
+      "key": "settings.graphics.builtin.ssr.contactHardening",
       "value": "Contact Hardening"
     },
     {
-      "key": "settings.graphics.unity.ssr.contactHardening.tooltip",
+      "key": "settings.graphics.builtin.ssr.contactHardening.tooltip",
       "value": "Keeps reflections sharp where a reflected object meets the surface. Costs extra."
     },
     {
-      "key": "settings.graphics.unity.ssr.contactHardeningScale",
+      "key": "settings.graphics.builtin.ssr.contactHardeningScale",
       "value": "Contact Hardening Scale"
     },
     {
-      "key": "settings.graphics.unity.ssr.contactHardeningScale.tooltip",
+      "key": "settings.graphics.builtin.ssr.contactHardeningScale.tooltip",
       "value": "How much sharpness is kept near contact."
     },
     {
-      "key": "settings.graphics.unity.ssr.contactDistanceBias",
+      "key": "settings.graphics.builtin.ssr.contactDistanceBias",
       "value": "Contact Distance Bias"
     },
     {
-      "key": "settings.graphics.unity.ssr.contactDistanceBias.tooltip",
+      "key": "settings.graphics.builtin.ssr.contactDistanceBias.tooltip",
       "value": "Weights short distances over long ones when hardening. Raise it if contacts still look blurry."
     },
     {
-      "key": "settings.graphics.unity.ssr.minimumSmoothness",
+      "key": "settings.graphics.builtin.ssr.minimumSmoothness",
       "value": "Minimum Smoothness"
     },
     {
-      "key": "settings.graphics.unity.ssr.minimumSmoothness.tooltip",
+      "key": "settings.graphics.builtin.ssr.minimumSmoothness.tooltip",
       "value": "Surfaces rougher than this get no screen space reflection."
     },
     {
-      "key": "settings.graphics.unity.ssr.smoothnessFadeStart",
+      "key": "settings.graphics.builtin.ssr.smoothnessFadeStart",
       "value": "Smoothness Fade Start"
     },
     {
-      "key": "settings.graphics.unity.ssr.smoothnessFadeStart.tooltip",
+      "key": "settings.graphics.builtin.ssr.smoothnessFadeStart.tooltip",
       "value": "Smoothness at which reflections start fading out toward the minimum."
     },
     {
-      "key": "settings.graphics.unity.ssr.screenEdgeFade",
+      "key": "settings.graphics.builtin.ssr.screenEdgeFade",
       "value": "Screen Edge Fade"
     },
     {
-      "key": "settings.graphics.unity.ssr.screenEdgeFade.tooltip",
+      "key": "settings.graphics.builtin.ssr.screenEdgeFade.tooltip",
       "value": "How far from the screen edge reflections fade out, hiding where the screen runs out of picture."
     },
     {
-      "key": "settings.graphics.unity.ssr.normalFade",
+      "key": "settings.graphics.builtin.ssr.normalFade",
       "value": "Normal Fade"
     },
     {
-      "key": "settings.graphics.unity.ssr.normalFade.tooltip",
+      "key": "settings.graphics.builtin.ssr.normalFade.tooltip",
       "value": "Fades reflections depending on which way the surface faces."
     },
     {
-      "key": "settings.graphics.unity.ssr.rayLengthFade",
+      "key": "settings.graphics.builtin.ssr.rayLengthFade",
       "value": "Ray Length Fade"
     },
     {
-      "key": "settings.graphics.unity.ssr.rayLengthFade.tooltip",
+      "key": "settings.graphics.builtin.ssr.rayLengthFade.tooltip",
       "value": "Distance before the end of a Linear ray over which its reflection fades out."
     },
     {
-      "key": "settings.graphics.unity.ssr.reflectSky",
+      "key": "settings.graphics.builtin.ssr.reflectSky",
       "value": "Reflect Sky"
     },
     {
-      "key": "settings.graphics.unity.ssr.reflectSky.tooltip",
+      "key": "settings.graphics.builtin.ssr.reflectSky.tooltip",
       "value": "Traces the sky too, instead of leaving it to the reflection probe or skybox."
     },
     {
-      "key": "settings.graphics.unity.ssr.temporalFiltering",
+      "key": "settings.graphics.builtin.ssr.temporalFiltering",
       "value": "Temporal Filtering"
     },
     {
-      "key": "settings.graphics.unity.ssr.temporalFiltering.tooltip",
+      "key": "settings.graphics.builtin.ssr.temporalFiltering.tooltip",
       "value": "Blends reflections across frames to reduce flicker. Can leave trails."
     },
     {
-      "key": "settings.graphics.unity.ssr.historyBlend",
+      "key": "settings.graphics.builtin.ssr.historyBlend",
       "value": "History Blend"
     },
     {
-      "key": "settings.graphics.unity.ssr.historyBlend.tooltip",
+      "key": "settings.graphics.builtin.ssr.historyBlend.tooltip",
       "value": "How much of earlier frames is kept. Higher is steadier and trails more."
     },
     {
-      "key": "settings.graphics.unity.ssr.afterOpaque",
+      "key": "settings.graphics.builtin.ssr.afterOpaque",
       "value": "Apply After Opaque"
     },
     {
-      "key": "settings.graphics.unity.ssr.afterOpaque.tooltip",
+      "key": "settings.graphics.builtin.ssr.afterOpaque.tooltip",
       "value": "Composites reflections onto the finished opaque image. Cheaper on some hardware, less physically correct."
     },
     {
@@ -10061,6 +10317,46 @@
     {
       "key": "settings.graphics.hdrSupport",
       "value": "HDR Support"
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling",
+      "value": "Opaque Downsampling"
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling.tooltip",
+      "value": "Resolution of the scene copy that refraction and frosted glass materials sample. Less downsampling looks sharper and uses more memory bandwidth."
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling.none",
+      "value": "None (Full Resolution)"
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling.none.tooltip",
+      "value": "Full resolution copy. Sharpest refraction and glass effects, highest cost."
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling.2xBilinear",
+      "value": "2x Bilinear"
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling.2xBilinear.tooltip",
+      "value": "Half resolution copy. Softer glass effects for a quarter of the memory."
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling.4xBox",
+      "value": "4x Box"
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling.4xBox.tooltip",
+      "value": "Quarter resolution copy with a box filter. Smoother than 4x Bilinear at a similar cost."
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling.4xBilinear",
+      "value": "4x Bilinear"
+    },
+    {
+      "key": "settings.graphics.opaqueDownsampling.4xBilinear.tooltip",
+      "value": "Quarter resolution copy with a bilinear filter. Cheapest and blurriest."
     },
     {
       "key": "settings.graphics.foveated",
@@ -10157,6 +10453,54 @@
     {
       "key": "settings.chat.raycast.color",
       "value": "Raycast Line Colour"
+    },
+    {
+      "key": "settings.controls.pointer.title",
+      "value": "Pointer"
+    },
+    {
+      "key": "settings.controls.pointer.description",
+      "value": "How steady the hand pointer is and how its line is drawn."
+    },
+    {
+      "key": "settings.controls.pointer.smoothing",
+      "value": "Pointer Smoothing"
+    },
+    {
+      "key": "settings.controls.pointer.smoothing.tooltip",
+      "value": "Steadies the VR pointer against hand shake. The pointer trails your controller a little and clicks land where the pointer is drawn."
+    },
+    {
+      "key": "settings.controls.pointer.strength",
+      "value": "Smoothing Strength"
+    },
+    {
+      "key": "settings.controls.pointer.strength.tooltip",
+      "value": "How strongly small movements are steadied while your hand is nearly still. Higher is steadier but trails further behind."
+    },
+    {
+      "key": "settings.controls.pointer.release",
+      "value": "Smoothing Release Speed"
+    },
+    {
+      "key": "settings.controls.pointer.release.tooltip",
+      "value": "Turning speed, in degrees per second, at which smoothing lets go entirely. Lower values make fast sweeps follow the controller sooner."
+    },
+    {
+      "key": "settings.controls.pointer.maxLag",
+      "value": "Maximum Pointer Lag"
+    },
+    {
+      "key": "settings.controls.pointer.maxLag.tooltip",
+      "value": "The furthest the smoothed pointer may trail behind where your controller is aiming."
+    },
+    {
+      "key": "settings.controls.pointer.curvedLine",
+      "value": "Curved Pointer Line"
+    },
+    {
+      "key": "settings.controls.pointer.curvedLine.tooltip",
+      "value": "Draws the pointer leaving your hand along its real aim and bending onto the smoothed target. Off draws a straight line to the target."
     },
     {
       "key": "settings.chat.menuStyles.title",
@@ -10759,6 +11103,46 @@
       "value": "Full Body Tracking"
     },
     {
+      "key": "settings.bodyTracking.rememberCalibration",
+      "value": "Remember calibration"
+    },
+    {
+      "key": "settings.bodyTracking.rememberCalibration.tooltip",
+      "value": "Keeps your full-body calibration after a restart. Calibrate again if you've moved a tracker."
+    },
+    {
+      "key": "settings.bodyTracking.rememberCalibration.forget",
+      "value": "Forget saved calibration"
+    },
+    {
+      "key": "settings.bodyTracking.rememberCalibration.forget.none",
+      "value": "No saved calibration"
+    },
+    {
+      "key": "settings.bodyTracking.rememberCalibration.forget.none.tooltip",
+      "value": "Nothing is saved yet. Calibrate full body with trackers to save it."
+    },
+    {
+      "key": "settings.bodyTracking.rememberCalibration.forget.tooltip",
+      "value": "Saved: {0}. Deletes the saved full-body calibration. Trackers stay calibrated until you restart."
+    },
+    {
+      "key": "settings.bodyTracking.rememberCalibration.summary",
+      "value": "{0} tracker(s), {1}"
+    },
+    {
+      "key": "notifications.fbtCalibrationRestored.title",
+      "value": "Full-body calibration restored"
+    },
+    {
+      "key": "notifications.fbtCalibrationRestored.description",
+      "value": "{0} of {1} tracker(s) restored."
+    },
+    {
+      "key": "notifications.fbtCalibrationRestored.waiting",
+      "value": "{0} of {1} tracker(s) restored, waiting for {2}."
+    },
+    {
       "key": "settings.bodyTracking.osc",
       "value": "OSC (Face / Parameters)"
     },
@@ -10779,10 +11163,6 @@
       "value": "Custom Scale"
     },
     {
-      "key": "settings.bodyTracking.customScale.description",
-      "value": "Enables manual override of automatic body scaling."
-    },
-    {
       "key": "settings.bodyTracking.advanced",
       "value": "Advanced IK Settings"
     },
@@ -10797,10 +11177,6 @@
     {
       "key": "settings.bodyTracking.colliders.description",
       "value": "Controls for IK collision detection and spine/shoulder tuning parameters"
-    },
-    {
-      "key": "settings.bodyTracking.collisionsEnabled",
-      "value": "Collisions Enabled"
     },
     {
       "key": "settings.bodyTracking.footIk",
@@ -11259,66 +11635,6 @@
       "value": "Suppresses jump and landing animations and the landing hip dip while full-body trackers are calibrated."
     },
     {
-      "key": "settings.bodyTracking.collisionsEnabled.description",
-      "value": "Enables virtual capsule collision between elbows and chest to prevent arm clipping through the body."
-    },
-    {
-      "key": "settings.bodyTracking.protectElbow.title",
-      "value": "Protect Elbow"
-    },
-    {
-      "key": "settings.bodyTracking.protectElbow.description",
-      "value": "Pushes elbows outward when they penetrate the chest capsule."
-    },
-    {
-      "key": "settings.bodyTracking.collideTrackedElbow.title",
-      "value": "Collide Tracked Elbow"
-    },
-    {
-      "key": "settings.bodyTracking.collideTrackedElbow.description",
-      "value": "Allow body collision to push the elbow even when an elbow tracker is driving it. Off lets the tracker fully control a tracked elbow."
-    },
-    {
-      "key": "settings.bodyTracking.handCapsule.title",
-      "value": "Use Hand Capsule"
-    },
-    {
-      "key": "settings.bodyTracking.handCapsule.description",
-      "value": "Enables the hand collision capsule for IK solving."
-    },
-    {
-      "key": "settings.bodyTracking.chestRadius.title",
-      "value": "Chest Radius"
-    },
-    {
-      "key": "settings.bodyTracking.chestRadius.description",
-      "value": "Radius of the virtual chest capsule used for elbow collision. Default: 0.18"
-    },
-    {
-      "key": "settings.bodyTracking.collisionSkin.title",
-      "value": "Collision Skin"
-    },
-    {
-      "key": "settings.bodyTracking.collisionSkin.description",
-      "value": "Extra buffer padding around the chest capsule. Default: 0.02"
-    },
-    {
-      "key": "settings.bodyTracking.handRadius.title",
-      "value": "Hand Radius"
-    },
-    {
-      "key": "settings.bodyTracking.handRadius.description",
-      "value": "Radius of the virtual hand target capsule. Default: 0.05"
-    },
-    {
-      "key": "settings.bodyTracking.handSkin.title",
-      "value": "Hand Skin"
-    },
-    {
-      "key": "settings.bodyTracking.handSkin.description",
-      "value": "Extra buffer around hand capsule. Default: 0.01"
-    },
-    {
       "key": "settings.bodyTracking.shoulderSolve.title",
       "value": "Shoulder Pre-Solve"
     },
@@ -11500,7 +11816,23 @@
     },
     {
       "key": "settings.bodyTracking.vspineTorsoYawDeadzone.description",
-      "value": "Degrees the head can turn before the chest/spine/hips start following. The torso holds inside this cone, then catches up to the head; the cone re-centers when the head stops, so reversing must re-cross it. 0 = follow immediately. Default: 45"
+      "value": "Hard limit, in degrees, on how far the head can turn away from the chest/spine/hips. Past this the torso is dragged along so it stays exactly this far behind the head. 0 = follow immediately. Default: 50"
+    },
+    {
+      "key": "settings.bodyTracking.vspineTorsoYawSoftZone.title",
+      "value": "Torso Yaw Soft Zone (°)"
+    },
+    {
+      "key": "settings.bodyTracking.vspineTorsoYawSoftZone.description",
+      "value": "Degrees the head can turn before the torso starts easing after it. Between this and Torso Yaw Play the torso turns smoothly, settling this far behind the head. Set at or above Torso Yaw Play to turn the easing off. Default: 35"
+    },
+    {
+      "key": "settings.bodyTracking.vspineTorsoYawSoftFollow.title",
+      "value": "Torso Yaw Soft Follow Speed"
+    },
+    {
+      "key": "settings.bodyTracking.vspineTorsoYawSoftFollow.description",
+      "value": "How quickly the torso eases after the head inside the soft zone. It speeds up as the head nears the hard limit. 0 = no easing. Default: 3"
     },
     {
       "key": "settings.bodyTracking.vspineTorsoYawBlend.title",
@@ -11663,6 +11995,42 @@
       "value": "This avatar does not support any Avatar Customization."
     },
     {
+      "key": "settings.myAvatar.eyePosition",
+      "value": "Eye Position"
+    },
+    {
+      "key": "settings.myAvatar.eyePosition.description",
+      "value": "Moves where your view sits on this avatar. Saved for this avatar only, as an offset from the eye position it was made with."
+    },
+    {
+      "key": "settings.myAvatar.eyePosition.height",
+      "value": "Eye Height Offset"
+    },
+    {
+      "key": "settings.myAvatar.eyePosition.height.tooltip",
+      "value": "Raises or lowers your view on this avatar. Your avatar is rescaled so the new eye height matches your real eye height."
+    },
+    {
+      "key": "settings.myAvatar.eyePosition.forward",
+      "value": "Eye Forward Offset"
+    },
+    {
+      "key": "settings.myAvatar.eyePosition.forward.tooltip",
+      "value": "Moves your view forward or back on this avatar's head."
+    },
+    {
+      "key": "settings.myAvatar.eyePosition.reset",
+      "value": "Reset Eye Position"
+    },
+    {
+      "key": "settings.myAvatar.eyePosition.gizmo",
+      "value": "Show Eye Gizmo"
+    },
+    {
+      "key": "settings.myAvatar.eyePosition.gizmo.tooltip",
+      "value": "Draws the eye position with its up (green) and forward (blue) axes, plus a grey marker at the avatar's original eye position."
+    },
+    {
       "key": "settings.myAvatar.face",
       "value": "Face Tracking"
     },
@@ -11689,6 +12057,10 @@
     {
       "key": "settings.myAvatar.idleExpressions",
       "value": "Idle Expressions"
+    },
+    {
+      "key": "settings.myAvatar.feminine",
+      "value": "Feminine"
     },
     {
       "key": "settings.myAvatar.idleExpressions.description",
@@ -11999,6 +12371,10 @@
       "value": "OpenXR"
     },
     {
+      "key": "settings.platform.mode.webxr",
+      "value": "WebXR"
+    },
+    {
       "key": "settings.platform.vrFailed.title",
       "value": "VR Runtime Unavailable"
     },
@@ -12017,6 +12393,18 @@
     {
       "key": "settings.platform.vrFailed.steamvr",
       "value": "SteamVR did not finish initializing."
+    },
+    {
+      "key": "settings.platform.vrFailed.webxrUnsupported",
+      "value": "This browser has no WebXR headset available, or it does not support WebXR with WebGPU. Connect a headset, or turn on the WebXR WebGPU binding in the browser flags."
+    },
+    {
+      "key": "settings.platform.vrFailed.webxrDenied",
+      "value": "The browser did not start the VR session. It may have been declined, or the request did not come from a click."
+    },
+    {
+      "key": "settings.platform.vrFailed.webxrDevice",
+      "value": "The browser could not share its graphics device with the headset."
     },
     {
       "key": "settings.platform.vrSubstituted.title",
@@ -12259,6 +12647,46 @@
       "value": "Where the periphery begins. Between the sharp center and this point renders at half rate (2x2); beyond it the rate steps down through a transition band to the lowest rate (4x4)."
     },
     {
+      "key": "settings.graphics.vrs.adaptive",
+      "value": "Content Adaptive Shading"
+    },
+    {
+      "key": "settings.graphics.vrs.adaptive.tooltip",
+      "value": "Also shades flat, low-detail areas (sky, plain walls, dark corners) one step coarser, even inside the sharp center. Measured from the previous frame, so detailed areas keep full rate. Saves GPU time with no visible change on most scenes."
+    },
+    {
+      "key": "settings.graphics.vrs.gazeReflections",
+      "value": "Foveate Reflections"
+    },
+    {
+      "key": "settings.graphics.vrs.gazeReflections.tooltip",
+      "value": "With eye tracking, screen space reflections take fewer march steps away from where you look (half at the 4x4 band). Full quality where you look."
+    },
+    {
+      "key": "settings.graphics.vrs.gazeFog",
+      "value": "Foveate Volumetric Fog"
+    },
+    {
+      "key": "settings.graphics.vrs.gazeFog.tooltip",
+      "value": "With eye tracking, volumetric fog takes fewer samples away from where you look (half at the 4x4 band). Full quality where you look."
+    },
+    {
+      "key": "settings.graphics.vrs.gazeGI",
+      "value": "Foveate Global Illumination"
+    },
+    {
+      "key": "settings.graphics.vrs.gazeGI.tooltip",
+      "value": "With eye tracking, the radiance cascade march takes fewer steps away from where you look (half at the 4x4 band). Full quality where you look."
+    },
+    {
+      "key": "settings.graphics.vrs.gazeRtGI",
+      "value": "Foveate Ray Traced GI"
+    },
+    {
+      "key": "settings.graphics.vrs.gazeRtGI.tooltip",
+      "value": "With eye tracking, ray traced global illumination casts fewer rays away from where you look (half at the 4x4 band). The denoiser accounts for the lower count. Full quality where you look."
+    },
+    {
       "key": "settings.developer.featureSections.title",
       "value": "Feature Sections"
     },
@@ -12420,7 +12848,7 @@
     },
     {
       "key": "settings.developer.avatarProxy",
-      "value": "Avatar Proxy Capsules"
+      "value": "Avatar Proxy Capsule Gizmos"
     },
     {
       "key": "settings.developer.jiggleVisuals.description",
@@ -12449,14 +12877,6 @@
     {
       "key": "settings.developer.eyeGazeGizmo.description",
       "value": "Cyan ray and endpoint sphere showing the tracked eye-gaze direction."
-    },
-    {
-      "key": "settings.developer.ikColliders",
-      "value": "IK Colliders"
-    },
-    {
-      "key": "settings.developer.ikColliders.description",
-      "value": "Draws the chest and hand collision capsules used by the IK solver to prevent the hands and arms from intersecting the torso. Useful when tuning ChestRadius, HandRadius, and CollisionSkin on the FullBodyIK constraint."
     },
     {
       "key": "settings.developer.pointerRay",
@@ -12543,6 +12963,14 @@
       "value": "Gizmos In All Cameras"
     },
     {
+      "key": "settings.developer.turnOffAllGizmos",
+      "value": "Turn Off All Gizmos"
+    },
+    {
+      "key": "settings.developer.turnOffAllGizmos.description",
+      "value": "Switches off every gizmo setting that is on. Labels, draw on top and all cameras keep their values."
+    },
+    {
       "key": "settings.developer.eyeTracking.title",
       "value": "Eye Tracking"
     },
@@ -12567,6 +12995,10 @@
       "value": "Eye Tracking Detected"
     },
     {
+      "key": "settings.eyeFoveation.prompt.detected",
+      "value": "{0} has gaze working."
+    },
+    {
       "key": "settings.eyeFoveation.prompt.body",
       "value": "Your headset reports eye tracking. Enable gaze foveation (Variable Rate Shading) to render in full detail where you look and save GPU elsewhere? You can change this anytime in Settings → Tracker Settings → Eye & Face."
     },
@@ -12577,6 +13009,10 @@
     {
       "key": "settings.eyeFoveation.prompt.no",
       "value": "No"
+    },
+    {
+      "key": "settings.eyeFoveation.prompt.never",
+      "value": "Don't Remind Me Again"
     },
     {
       "key": "settings.highPlayerCap.prompt.title",
@@ -12999,6 +13435,26 @@
       "value": "Turn webcam tracking on or off."
     },
     {
+      "key": "settings.mediapipe.prompt.title",
+      "value": "Webcam Detected"
+    },
+    {
+      "key": "settings.mediapipe.prompt.detected",
+      "value": "{0} is connected."
+    },
+    {
+      "key": "settings.mediapipe.prompt.body",
+      "value": "Turn on webcam tracking to drive your avatar's head, face, eyes and hands from your camera? You can change this anytime in Settings → Tracker Settings → Webcam Tracking."
+    },
+    {
+      "key": "settings.mediapipe.autoPrompt",
+      "value": "Ask When a Webcam Is Found"
+    },
+    {
+      "key": "settings.mediapipe.autoPrompt.description",
+      "value": "In Desktop mode, ask once per webcam whether to turn on webcam tracking."
+    },
+    {
       "key": "settings.mediapipe.camera",
       "value": "Camera"
     },
@@ -13061,6 +13517,14 @@
     {
       "key": "settings.mediapipe.preview.description",
       "value": "Shows the webcam feed with the tracked landmarks drawn over it. Only rendered while this page is open."
+    },
+    {
+      "key": "settings.mediapipe.preview.show",
+      "value": "Show Camera Preview"
+    },
+    {
+      "key": "settings.mediapipe.preview.hide",
+      "value": "Hide Camera Preview"
     },
     {
       "key": "settings.mediapipe.poseModel",
@@ -14143,22 +14607,6 @@
       "value": "OK"
     },
     {
-      "key": "migration.persistent.title",
-      "value": "Move {0} user data?"
-    },
-    {
-      "key": "migration.persistent.description",
-      "value": "{0} found user data in its previous storage directory. Would you like to move your core user data to the new location? This includes settings, avatar/item stores, saved servers, trust data, player/input settings, recordings, backups, and other user-owned files. Cache, temporary, and diagnostic data will stay in the old directory.\n\n<b>From:</b>\n{1}\n\n<b>To:</b>\n{2}\n\n{0} had to create fresh defaults in the new location during this startup. Those defaults will be replaced by your previous data.\n\nThe old directory itself will not be deleted. After migration, you can review that path and delete it if you no longer need the older {0} data.{3}"
-    },
-    {
-      "key": "migration.persistent.restartAutomatic",
-      "value": " {0} will restart after the move so the migrated settings are loaded."
-    },
-    {
-      "key": "migration.persistent.restartManual",
-      "value": " Restart {0} after the move so the migrated settings are loaded."
-    },
-    {
       "key": "ui.unknown",
       "value": "Unknown"
     },
@@ -14183,6 +14631,14 @@
       "value": "Reset all {0} settings to defaults?"
     },
     {
+      "key": "ui.changedMarker.tooltip",
+      "value": "Changed from default: {0} (default {1}). Click to reset."
+    },
+    {
+      "key": "ui.changedMarker.tooltip.short",
+      "value": "Changed from default. Click to reset."
+    },
+    {
       "key": "ui.panelOptions.title",
       "value": "Options"
     },
@@ -14192,11 +14648,19 @@
     },
     {
       "key": "ui.resetValue.hint.desktop",
-      "value": "Right-click for its options."
+      "value": "Middle-click for options."
     },
     {
       "key": "ui.resetValue.hint.vr",
       "value": "Click this hand's thumbstick for its options."
+    },
+    {
+      "key": "ui.resetValue.hint.button.desktop",
+      "value": "Middle-click for button options."
+    },
+    {
+      "key": "ui.resetValue.hint.button.vr",
+      "value": "Click this hand's thumbstick for button options."
     },
     {
       "key": "ui.textPreview.title",
@@ -14409,6 +14873,42 @@
     {
       "key": "notifications.downloads.cancel",
       "value": "Cancel Download"
+    },
+    {
+      "key": "notifications.downloads.waitingOn",
+      "value": "Waiting on {0}"
+    },
+    {
+      "key": "notifications.downloads.andMore",
+      "value": "{0} and {1} more"
+    },
+    {
+      "key": "notifications.downloads.startedBy",
+      "value": "Started by {0}"
+    },
+    {
+      "key": "notifications.downloads.readyCount",
+      "value": "{0} of {1} players ready"
+    },
+    {
+      "key": "notifications.downloads.failedFor",
+      "value": "Failed for {0}"
+    },
+    {
+      "key": "notifications.downloads.notResponding",
+      "value": "Not responding: {0}"
+    },
+    {
+      "key": "notifications.downloads.server",
+      "value": "Server"
+    },
+    {
+      "key": "notifications.downloads.unknownPlayer",
+      "value": "Player {0}"
+    },
+    {
+      "key": "notifications.downloads.cancelEveryone",
+      "value": "Cancel for Everyone"
     },
     {
       "key": "notifications.downloads.cancelling",
@@ -14979,10 +15479,6 @@
       "value": "Unnamed content"
     },
     {
-      "key": "settings.cilboxPermissions.more",
-      "value": "+{0} more"
-    },
-    {
       "key": "settings.cilboxPermissions.cap.openWebPages",
       "value": "Open web pages in your browser"
     },
@@ -15029,6 +15525,10 @@
     {
       "key": "settings.cilboxPermissions.cap.otherPlayersPose",
       "value": "Change how other players' bodies look on your screen"
+    },
+    {
+      "key": "settings.cilboxPermissions.cap.eyeTracking",
+      "value": "See where you are looking"
     },
     {
       "key": "settings.cilboxPermissions.cap.localMedia",
@@ -15189,6 +15689,10 @@
     {
       "key": "settings.cilboxPermissions.why.yourPlayer",
       "value": "Can take direct control of your own player, such as moving, teleporting or freezing you."
+    },
+    {
+      "key": "settings.cilboxPermissions.why.eyeTracking",
+      "value": "Can read where your eyes are looking and how open they are, from your headset or face tracking."
     },
     {
       "key": "settings.cilboxPermissions.why.localMedia",
@@ -15484,11 +15988,11 @@
     },
     {
       "key": "settings.microphone.icon.alwaysVisible",
-      "value": "AlwaysVisible"
+      "value": "Always Visible"
     },
     {
       "key": "settings.microphone.icon.activityDetection",
-      "value": "ActivityDetection"
+      "value": "Activity Detection"
     },
     {
       "key": "settings.microphone.icon.hidden",
@@ -18262,7 +18766,7 @@
     },
     {
       "key": "settings.admin.title.joinRestriction.description",
-      "value": "Normal lets anyone who is not banned join. Allow list admits only UUIDs on BasisAllowList.txt. Rejoin only admits the players who were present when the mode was set, so a running event stays closed without banning anyone."
+      "value": "Normal lets anyone who is not banned join. Allow list admits only UUIDs on BasisAllowList.txt. Rejoin only admits the players who were present when the mode was set, so a running event stays closed without banning anyone. Ban list admits everyone except UUIDs on BasisBanList.txt. Staff who can edit the server configuration or the allow list can always join."
     },
     {
       "key": "settings.admin.joinRestriction.normal",
@@ -19690,11 +20194,11 @@
     },
     {
       "key": "settings.admin.joinRestriction.allowList.tooltip",
-      "value": "Only players on the allow list may join."
+      "value": "Only players on the allow list may join; staff may still join."
     },
     {
       "key": "settings.admin.joinRestriction.rejoinOnly.tooltip",
-      "value": "Locks the server to the players connected when this was set; admins may still join. Resets to Normal on restart."
+      "value": "Locks the server to the players connected when this was set; staff may still join, and adding someone to the allow list lets them in too. Resets to Normal on restart."
     },
     {
       "key": "settings.performanceMode.level.off.tooltip",
@@ -19861,6 +20365,14 @@
       "value": "Newest First"
     },
     {
+      "key": "library.sort.builtInFirst",
+      "value": "Built-In First"
+    },
+    {
+      "key": "library.sort.serverProvidedFirst",
+      "value": "Server Provided First"
+    },
+    {
       "key": "library.filter.all",
       "value": "All"
     },
@@ -19923,6 +20435,14 @@
     {
       "key": "library.sort.dateNewestToOldest.tooltip",
       "value": "Show the most recently added items first."
+    },
+    {
+      "key": "library.sort.builtInFirst.tooltip",
+      "value": "Show items that ship with the app first."
+    },
+    {
+      "key": "library.sort.serverProvidedFirst.tooltip",
+      "value": "Show items provided by the current server first."
     },
     {
       "key": "library.filter.all.tooltip",
@@ -20893,6 +21413,22 @@
       "value": "override"
     },
     {
+      "key": "settings.controls.keyboard.map.movement",
+      "value": "Movement"
+    },
+    {
+      "key": "settings.controls.keyboard.map.key.tooltip",
+      "value": "{0}: {1}. Click to change it."
+    },
+    {
+      "key": "settings.controls.keyboard.map.key.unbound",
+      "value": "{0} is not bound to anything."
+    },
+    {
+      "key": "settings.controls.keyboard.map.listening",
+      "value": "Press the new key for {0}. Escape cancels."
+    },
+    {
       "key": "settings.controls.keyboard.movementWasd",
       "value": "Movement (WASD)"
     },
@@ -21081,10 +21617,6 @@
       "value": "Put every key back to its default."
     },
     {
-      "key": "settings.controls.keyboard.resetAll.none",
-      "value": "Every key is already at its default."
-    },
-    {
       "key": "settings.controls.roles.boundTo",
       "value": "Bound to: {0}"
     },
@@ -21229,6 +21761,42 @@
       "value": "Descend On Grip Button"
     },
     {
+      "key": "settings.controls.actionIdNamed.jumpOnPrimaryButton",
+      "value": "Jump On {0}"
+    },
+    {
+      "key": "settings.controls.actionIdNamed.toggleHamburgerOnSecondaryRelease",
+      "value": "Toggle Hamburger On {0} Release"
+    },
+    {
+      "key": "settings.controls.actionIdNamed.toggleMicOnPrimaryReleaseIfNoHover",
+      "value": "Toggle Mic On {0} Release If No Hover"
+    },
+    {
+      "key": "settings.controls.actionIdNamed.descendOnGripButton",
+      "value": "Descend On {0}"
+    },
+    {
+      "key": "settings.controls.actionIdNamed.rotateFromPrimary2DAxis",
+      "value": "Rotate From {0}"
+    },
+    {
+      "key": "settings.controls.actionIdNamed.setMovementVectorFromPrimary2DAxis",
+      "value": "Set Movement Vector From {0}"
+    },
+    {
+      "key": "settings.controls.actionIdNamed.setMovementSpeedMultiplierFromPrimary2DAxis",
+      "value": "Set Movement Speed Multiplier From {0}"
+    },
+    {
+      "key": "settings.controls.genericInputNames",
+      "value": "Generic Input Names"
+    },
+    {
+      "key": "settings.controls.genericInputNames.tooltip",
+      "value": "Developer: name each action's input generically (Primary Button, Grip) instead of using the name your controller's runtime gives it."
+    },
+    {
       "key": "calibration.report.trackers",
       "value": "Trackers {0}/{1}"
     },
@@ -21275,6 +21843,10 @@
     {
       "key": "settings.platform.mode.openxr.description",
       "value": "OpenXR runtime. Shortcut: F10"
+    },
+    {
+      "key": "settings.platform.mode.webxr.description",
+      "value": "Immersive VR in the browser through WebXR. Exiting VR from the browser returns to Desktop."
     },
     {
       "key": "settings.mediapipe.faceEyes",
@@ -22257,6 +22829,14 @@
       "value": "Only the player who shared or spawned something can remove it. When off, anyone can remove anything except what a protected player shared or spawned. Admins are unaffected."
     },
     {
+      "key": "settings.admin.title.keepSharedMediaOnLeave",
+      "value": "Keep Shared Media When Players Leave"
+    },
+    {
+      "key": "settings.admin.title.keepSharedMediaOnLeave.tooltip",
+      "value": "Images and video or audio clips stay when the player who shared them leaves, and another player in the instance takes them over. When off, they disappear for everyone as their sharer leaves."
+    },
+    {
       "key": "library.disabled.removalLocked",
       "value": "An admin has locked removing other players' content."
     },
@@ -22369,6 +22949,38 @@
       "value": "crouching"
     },
     {
+      "key": "settingRequests.title",
+      "value": "Show a Setting?"
+    },
+    {
+      "key": "settingRequests.body",
+      "value": "\"{0}\" ({1}) wants to show you a setting in your menu. Nothing changes unless you change it yourself."
+    },
+    {
+      "key": "settingRequests.from",
+      "value": "{0} from {1}"
+    },
+    {
+      "key": "settingRequests.says",
+      "value": "It says: \"{0}\""
+    },
+    {
+      "key": "settingRequests.missing",
+      "value": "This setting could not be found in your menu. It may be on a tab you can't see right now, only on another device, or from a different version of Basis."
+    },
+    {
+      "key": "settings.favourites.add",
+      "value": "Add to Favourites"
+    },
+    {
+      "key": "settings.favourites.remove",
+      "value": "Remove from Favourites"
+    },
+    {
+      "key": "menu.removeFromMenu",
+      "value": "Remove from Menu"
+    },
+    {
       "key": "prompt.armWait",
       "value": "Read this first. This button turns on in a moment."
     },
@@ -22395,6 +23007,14 @@
     {
       "key": "settings.admin.title.lockAvatarHosting.tooltip",
       "value": "Players can't share an avatar from a file on their computer through this server, and anything they are already sharing stops. Anyone who already loaded it keeps it. Admins are unaffected. Size and memory limits are under Network Protection."
+    },
+    {
+      "key": "settings.admin.title.lockAvatarShareRequests",
+      "value": "Lock Avatar Share Requests"
+    },
+    {
+      "key": "settings.admin.title.lockAvatarShareRequests.tooltip",
+      "value": "Stop non-admin players from asking someone whose avatar they could not download to share it through the server. The wearer is never asked. Admins are unaffected."
     },
     {
       "key": "library.shareable.portal",
@@ -22455,6 +23075,190 @@
     {
       "key": "content.share.portal.invalid",
       "value": "This portal's destination could not be read."
+    },
+    {
+      "key": "settings.admin.joinRestriction.banList",
+      "value": "Ban list"
+    },
+    {
+      "key": "settings.admin.joinRestriction.banList.tooltip",
+      "value": "Anyone may join except players on BasisBanList.txt."
+    },
+    {
+      "key": "settings.admin.title.allowlistEntries",
+      "value": "Allow list"
+    },
+    {
+      "key": "settings.admin.title.allowlistEntries.count",
+      "value": "Allow list ({0})"
+    },
+    {
+      "key": "settings.admin.title.allowlistEntries.tooltip",
+      "value": "Players currently on the allow list. Pick one to put their identifier in the field below."
+    },
+    {
+      "key": "settings.admin.title.addEveryoneToAllowList",
+      "value": "Add Everyone Here"
+    },
+    {
+      "key": "settings.admin.title.addEveryoneToAllowList.tooltip",
+      "value": "Add every player connected right now to the allow list."
+    },
+    {
+      "key": "settings.admin.confirm.addEveryoneToAllowList.body",
+      "value": "Every player connected right now will be added to the allow list and can keep joining while the server is set to allow list only."
+    },
+    {
+      "key": "avatar.vrmLicense.title",
+      "value": "Check This Avatar's License"
+    },
+    {
+      "key": "avatar.vrmLicense.onlyAuthor",
+      "value": "This VRM avatar's license says only its author, {0}, may use it as an avatar. Make sure you are allowed to wear it."
+    },
+    {
+      "key": "avatar.vrmLicense.licensedOnly",
+      "value": "This VRM avatar's license says only {0} and people they have licensed may use it as an avatar. Make sure you have that permission."
+    },
+    {
+      "key": "library.vrmDrop.save.title",
+      "value": "Save This VRM Avatar?"
+    },
+    {
+      "key": "library.vrmDrop.save.body",
+      "value": "Copy {0} into your Basis avatar storage? A saved copy stays in your library even if the original file is moved or deleted. Choose No to wear it from where it is."
+    },
+    {
+      "key": "avatar.vrmLicense.unknownAuthor",
+      "value": "the author"
+    },
+    {
+      "key": "avatar.vrmLicense.wear",
+      "value": "Wear It"
+    },
+    {
+      "key": "avatar.vrmLicense.remove",
+      "value": "Remove From Avatars"
+    },
+    {
+      "key": "network.avatarShare.failed.license",
+      "value": "This VRM's license does not allow redistributing the file, so it was not shared through the server."
+    },
+    {
+      "key": "settings.controls.oneHanded",
+      "value": "One-Handed Mode"
+    },
+    {
+      "key": "settings.controls.oneHanded.tooltip",
+      "value": "Puts movement, turning, jumping, the menu and the microphone on a single controller. Thumbstick forward and back moves, left and right turns. The primary button jumps, the secondary button opens the menu and a thumbstick click toggles the microphone. Replaces the hand action bindings while active."
+    },
+    {
+      "key": "settings.controls.oneHanded.auto",
+      "value": "Automatic"
+    },
+    {
+      "key": "settings.controls.oneHanded.auto.tooltip",
+      "value": "Turns on by itself while only one controller is connected."
+    },
+    {
+      "key": "settings.controls.oneHanded.off",
+      "value": "Off"
+    },
+    {
+      "key": "settings.controls.oneHanded.off.tooltip",
+      "value": "Always use both controllers."
+    },
+    {
+      "key": "settings.controls.oneHanded.left",
+      "value": "Left Hand"
+    },
+    {
+      "key": "settings.controls.oneHanded.left.tooltip",
+      "value": "Run everything from the left controller."
+    },
+    {
+      "key": "settings.controls.oneHanded.right",
+      "value": "Right Hand"
+    },
+    {
+      "key": "settings.controls.oneHanded.right.tooltip",
+      "value": "Run everything from the right controller."
+    },
+    {
+      "key": "loading.stage.preparing",
+      "value": "Preparing"
+    },
+    {
+      "key": "loading.stage.waiting",
+      "value": "Waiting for bundle"
+    },
+    {
+      "key": "loading.stage.opening",
+      "value": "Opening bundle"
+    },
+    {
+      "key": "loading.stage.downloading",
+      "value": "Downloading"
+    },
+    {
+      "key": "loading.stage.saving",
+      "value": "Saving to cache"
+    },
+    {
+      "key": "loading.stage.reading",
+      "value": "Reading file"
+    },
+    {
+      "key": "loading.stage.decrypting",
+      "value": "Decrypting"
+    },
+    {
+      "key": "loading.stage.unpacking",
+      "value": "Unpacking bundle"
+    },
+    {
+      "key": "loading.stage.assets",
+      "value": "Loading assets"
+    },
+    {
+      "key": "loading.stage.scene",
+      "value": "Loading scene"
+    },
+    {
+      "key": "loading.stage.checking",
+      "value": "Checking model"
+    },
+    {
+      "key": "loading.stage.importing",
+      "value": "Importing model"
+    },
+    {
+      "key": "loading.stage.generating",
+      "value": "Building model"
+    },
+    {
+      "key": "loading.stage.components",
+      "value": "Adding components"
+    },
+    {
+      "key": "loading.stage.shaders",
+      "value": "Compiling shaders"
+    },
+    {
+      "key": "loading.stage.activating",
+      "value": "Activating"
+    },
+    {
+      "key": "loading.stage.ready",
+      "value": "Ready"
+    },
+    {
+      "key": "loading.bar.seconds",
+      "value": "{0} s"
+    },
+    {
+      "key": "loading.bar.remaining",
+      "value": "~{0} left"
     }
   ]
 }

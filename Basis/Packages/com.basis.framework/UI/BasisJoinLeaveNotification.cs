@@ -68,7 +68,7 @@ namespace Basis.Scripts.UI
 
         public static void Create()
         {
-            if (initialized)
+            if (initialized || !Basis.Scripts.Common.BasisAppConfig.Feature(Basis.Scripts.Common.BasisAppConfig.JoinLeaveMessages))
             {
                 return;
             }
@@ -310,7 +310,7 @@ namespace Basis.Scripts.UI
             ShowNotification(name + " left", Color.white);
         }
 
-        private static void ShowNotification(string message, Color color)
+        public static void ShowNotification(string message, Color color)
         {
             if (!initialized)
             {

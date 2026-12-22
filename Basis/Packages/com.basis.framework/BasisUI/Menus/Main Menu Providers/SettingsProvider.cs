@@ -17,6 +17,23 @@ namespace Basis.BasisUI
 {
     public partial class SettingsProvider : BasisMenuActionProvider<BasisMainMenu>
     {
+#if BASIS_HAS_GI && !UNITY_ANDROID && !UNITY_WEBGL
+        private static readonly List<string> GiResolutionValues = new List<string> { "Full", "85", "75", "67", "Half", "Third", "Quarter" };
+
+        private static List<string> GiResolutionLabels(bool pathTraced)
+        {
+            Vector2Int source = BasisGlobalIlluminationPass.LastSourceSize;
+            if (source.x <= 0) { source = UnityEngine.XR.XRSettings.enabled && UnityEngine.XR.XRSettings.eyeTextureWidth > 0 ? new Vector2Int(UnityEngine.XR.XRSettings.eyeTextureWidth, UnityEngine.XR.XRSettings.eyeTextureHeight) : new Vector2Int(Screen.width, Screen.height); }
+            List<string> labels = new List<string>(GiResolutionValues.Count);
+            foreach (string value in GiResolutionValues)
+            {
+                Vector2Int size = BasisGlobalIlluminationSettings.TracedSize(SMModuleGlobalIlluminationURP.ReadResolution(value), pathTraced, source.x, source.y);
+                labels.Add(size.x + " x " + size.y);
+            }
+            return labels;
+        }
+#endif
+
         /// <summary>Tab key of the Chat &amp; UI page, for packages that add to its reset via <see cref="AddPageResetAction"/>.</summary>
         public const string ChatTabKey = "settings.tab.chatui";
         private static string _pendingTabKey;
@@ -67,7 +84,6 @@ namespace Basis.BasisUI
         /// </summary>
         public static Action<RectTransform> EyeTrackingDebugBuilder;
 
-        public static Action<RectTransform> AvatarCustomizationBuilder;
 
         /// <summary>
         /// External hook to append extra sections to the Tracker Settings tab. Packages
@@ -92,6 +108,7 @@ namespace Basis.BasisUI
         /// own its diagnostics UI without the framework referencing the package.
         /// </summary>
         public static readonly List<(string TitleKey, Action<RectTransform> Builder)> DeveloperSectionBuilders = new();
+        public static readonly List<(string TitleKey, Action<RectTransform> Builder)> GeneralSectionBuilders = new();
 
         /// <summary>
         /// Reset callbacks paired with <see cref="DeveloperSectionBuilders"/>; the General
@@ -341,7 +358,6 @@ namespace Basis.BasisUI
             AddLazyTab(tabGroup, "settings.tab.audio", () => AudioTab(tabGroup));
             AddLazyTab(tabGroup, "settings.tab.microphone", () => MicrophoneTab(tabGroup));
             AddLazyTab(tabGroup, "settings.tab.graphics", () => GraphicsTab(tabGroup));
-            AddLazyTab(tabGroup, "settings.tab.myavatar", () => SettingsProviderAvatarStats.AvatarStatsTab(tabGroup));
             AddLazyTab(tabGroup, "settings.tab.controls", () => SettingsProviderControllerConfig.OpenControllerConfig(tabGroup));
             AddLazyTab(tabGroup, ChatTabKey, () => ChatTab(tabGroup));
             AddLazyTab(tabGroup, "settings.tab.bodytracking", () => SettingsProviderIK.IKTab(tabGroup));
@@ -424,8 +440,7 @@ namespace Basis.BasisUI
         /// <paramref name="tabKey"/> is the localization key used both for the
         /// displayed label and for stable navigation across language changes.
         /// </summary>
-        private static void AddLazyTab(PanelTabGroup tabGroup, string tabKey, Func<PanelTabPage> builder)
-            => AddLazyTab(tabGroup, tabKey, BasisLocalization.Get(tabKey), builder);
+        private static void AddLazyTab(PanelTabGroup tabGroup, string tabKey, Func<PanelTabPage> builder) => AddLazyTab(tabGroup, tabKey, BasisLocalization.Get(tabKey), builder);
 
         private static void AddLazyTab(PanelTabGroup tabGroup, string tabKey, string label, Func<PanelTabPage> builder)
         {
@@ -651,6 +666,28 @@ namespace Basis.BasisUI
                 () => SettingsProviderCilboxPermissions.BuildSection(container, descriptor),
                 false, _ => SettingsProviderCilboxPermissions.SettleSection(cilboxPermissionsSection, container));
 
+            for (int i = 0; i < GeneralSectionBuilders.Count; i++)
+            {
+                Action<RectTransform> builder = GeneralSectionBuilders[i].Builder;
+                PanelSectionToggle packageSection = null;
+                packageSection = PanelSectionToggleHelpers.CreateLazyBoxedSection(container,
+                    BasisLocalization.Get(GeneralSectionBuilders[i].TitleKey),
+                    () =>
+                    {
+                        int builderStart = container.childCount;
+                        try { builder?.Invoke(container); }
+                        catch (Exception ex) { BasisDebug.LogWarning($"General section builder failed: {ex.Message}"); }
+                        for (int c = builderStart; c < container.childCount; c++)
+                        {
+                            if (container.GetChild(c).TryGetComponent(out PanelSectionToggle inner))
+                            {
+                                inner.OnExpandedChanged += _ => PanelSectionToggleHelpers.RebuildSectionLayout(packageSection, container);
+                            }
+                        }
+                    },
+                    false, _ => PanelSectionToggleHelpers.RebuildSectionLayout(packageSection, container));
+            }
+
             PanelSectionToggle developerSection = null;
             developerSection = PanelSectionToggleHelpers.CreateCollapsibleBoxedSection(container,
                 BasisLocalization.Get("settings.general.developer.title"), () =>
@@ -680,6 +717,11 @@ namespace Basis.BasisUI
 
                 if (BasisSettingsDefaults.ShowDeveloperTab.RawValue)
                 {
+                    PanelButton turnOffAllGizmos = PanelButton.CreateNew(container);
+                    turnOffAllGizmos.Descriptor.SetTitle(BasisLocalization.Get("settings.developer.turnOffAllGizmos"));
+                    turnOffAllGizmos.Descriptor.SetDescription(BasisLocalization.Get("settings.developer.turnOffAllGizmos.description"));
+                    turnOffAllGizmos.OnClicked += SMModuleDebugOptions.TurnOffAllGizmos;
+
                     BuildLoggingSection(container);
 
                     PanelSectionToggle consoleSection = null;
@@ -777,6 +819,11 @@ namespace Basis.BasisUI
                 toggleJiggleGrabInteractions.AssignBinding(BasisSettingsDefaults.JiggleGrabInteractions);
                 toggleJiggleGrabInteractions.Descriptor.SetTitle(BasisLocalization.Get("settings.general.jiggleGrabInteractions"));
                 toggleJiggleGrabInteractions.Descriptor.SetTooltip(BasisLocalization.Get("settings.general.jiggleGrabInteractions.tooltip"));
+
+                PanelToggle toggleWeatherWindMovesJiggle = PanelToggle.CreateNewEntry(container);
+                toggleWeatherWindMovesJiggle.AssignBinding(BasisSettingsDefaults.WeatherWindMovesJiggle);
+                toggleWeatherWindMovesJiggle.Descriptor.SetTitle(BasisLocalization.Get("settings.general.weatherWindMovesJiggle"));
+                toggleWeatherWindMovesJiggle.Descriptor.SetTooltip(BasisLocalization.Get("settings.general.weatherWindMovesJiggle.tooltip"));
 
                 PanelToggle toggleContactsFromOthers = PanelToggle.CreateNewEntry(container);
                 toggleContactsFromOthers.AssignBinding(BasisSettingsDefaults.ContactsFromOthers);
@@ -1052,6 +1099,30 @@ namespace Basis.BasisUI
 
             dropdownLanguage.OnValueChanged += OnLanguageChanged;
 
+            PanelDropdown dropdownCjkStyle = PanelDropdown.CreateNewEntry(container);
+            dropdownCjkStyle.Descriptor.SetTitle(BasisLocalization.Get("settings.general.cjkGlyphStyle"));
+            dropdownCjkStyle.Descriptor.SetTooltip(BasisLocalization.Get("settings.general.cjkGlyphStyle.tooltip"));
+            dropdownCjkStyle.AssignLocalizedEntries(
+                new List<string>
+                {
+                    BasisTMPFontFallbacks.StyleAuto,
+                    BasisTMPFontFallbacks.StyleJapanese,
+                    BasisTMPFontFallbacks.StyleSimplifiedChinese,
+                    BasisTMPFontFallbacks.StyleTraditionalChinese,
+                    BasisTMPFontFallbacks.StyleHongKongChinese,
+                    BasisTMPFontFallbacks.StyleKorean,
+                },
+                new List<string>
+                {
+                    "settings.general.cjkGlyphStyle.auto",
+                    "settings.general.cjkGlyphStyle.ja",
+                    "settings.general.cjkGlyphStyle.zhHans",
+                    "settings.general.cjkGlyphStyle.zhHant",
+                    "settings.general.cjkGlyphStyle.zhHK",
+                    "settings.general.cjkGlyphStyle.ko",
+                });
+            dropdownCjkStyle.AssignBinding(BasisSettingsDefaults.CjkGlyphStyle);
+
             PanelSectionToggleHelpers.FinalizeBoxedSectionFromIndex(languageToggle, container, languageStart, false,_ => tabDescriptor?.ForceRebuild());
         }
         public static void OnLanguageChanged(string selected)
@@ -1154,6 +1225,7 @@ namespace Basis.BasisUI
                 RefreshNetworkingStatus(_networkingStatusPainted);
                 _networkingStatusPainted = true;
                 statusField.ForceRebuild();
+                PanelElementDescriptor.RebuildLayoutChain(statusField.transform.parent as RectTransform, container);
             }
             _networkingStatusPainted = false;
             RefreshDirectConnectionVisibility(toggleDirectConnections.Value);
@@ -1178,13 +1250,13 @@ namespace Basis.BasisUI
             AddDeveloperGizmoToggle(container, "settings.developer.networkPlayersBandwidth", BasisSettingsDefaults.GizmoNetworkPlayersBandwidth);
             AddDeveloperGizmoToggle(container, "settings.developer.networkAdditionalInfo", BasisSettingsDefaults.GizmoNetworkAdditionalInfo);
 
-            PanelSectionToggleHelpers.FinalizeFlatSectionFromIndex(networkingToggle, container, networkingStart, directConnected, visible =>
+            PanelSectionToggleHelpers.FinalizeBoxedSectionFromIndex(networkingToggle, container, networkingStart, directConnected, visible =>
             {
                 if (visible)
                 {
                     RefreshDirectConnectionVisibility(toggleDirectConnections.Value);
                 }
-                tabDescriptor?.ForceRebuild();
+                PanelSectionToggleHelpers.RebuildSectionLayout(networkingToggle, container);
             });
         }
 
@@ -1875,6 +1947,16 @@ namespace Basis.BasisUI
                 toggleTalkToNoOne.Descriptor.SetTitle(BasisLocalization.Get("settings.microphone.talkToNoOne"));
                 toggleTalkToNoOne.Descriptor.SetTooltip(BasisLocalization.Get("settings.microphone.talkToNoOne.tooltip"));
                 toggleTalkToNoOne.AssignBinding(BasisSettingsDefaults.TalkToNoOne);
+
+                PanelToggle toggleMuteSound = PanelToggle.CreateNewEntry(container);
+                toggleMuteSound.Descriptor.SetTitle(BasisLocalization.Get("settings.audio.sounds.microphone"));
+                toggleMuteSound.Descriptor.SetTooltip(BasisLocalization.Get("settings.audio.sounds.microphone.tooltip"));
+                toggleMuteSound.AssignBinding(BasisSettingsDefaults.SoundMicrophone);
+
+                PanelToggle toggleMuteSoundPushToTalk = PanelToggle.CreateNewEntry(container);
+                toggleMuteSoundPushToTalk.Descriptor.SetTitle(BasisLocalization.Get("settings.audio.sounds.microphone.pushToTalk"));
+                toggleMuteSoundPushToTalk.Descriptor.SetTooltip(BasisLocalization.Get("settings.audio.sounds.microphone.pushToTalk.tooltip"));
+                toggleMuteSoundPushToTalk.AssignBinding(BasisSettingsDefaults.SoundMicrophonePushToTalk);
             }, false, _ => PanelSectionToggleHelpers.RebuildSectionLayout(muteSection, container));
 
             // Mic Icon Position
@@ -1912,6 +1994,8 @@ namespace Basis.BasisUI
             BasisSettingsDefaults.MicrophoneMode.ResetToDefault();
             BasisSettingsDefaults.MicMuteBehavior.ResetToDefault();
             BasisSettingsDefaults.TalkToNoOne.ResetToDefault();
+            BasisSettingsDefaults.SoundMicrophone.ResetToDefault();
+            BasisSettingsDefaults.SoundMicrophonePushToTalk.ResetToDefault();
             BasisSettingsDefaults.ShoutMode.ResetToDefault();
             BasisSettingsDefaults.MicrophoneIcon.ResetToDefault();
             BasisSettingsDefaults.MicrophoneIconLevelRing.ResetToDefault();
@@ -2043,6 +2127,15 @@ namespace Basis.BasisUI
                 toggle = PanelSectionToggle.CreateNewEntry(container);
                 return PanelSectionToggleHelpers.CreateCollapsibleContentGroup(
                     toggle, container, BasisLocalization.Get(titleKey), showGroupTitle: false);
+            }
+
+            PanelToggle CreateGazeEffectToggle(PanelElementDescriptor group, string key, BasisSettingsBinding<bool> binding)
+            {
+                PanelToggle toggle = PanelToggle.CreateNewEntry(group.ContentParent);
+                toggle.Descriptor.SetTitle(BasisLocalization.Get(key));
+                toggle.Descriptor.SetTooltip(BasisLocalization.Get(key + ".tooltip"));
+                toggle.AssignBinding(binding);
+                return toggle;
             }
 
             // --- Display: what reaches the screen, and how often ---
@@ -2218,6 +2311,15 @@ namespace Basis.BasisUI
                 new List<string> { "settings.graphics.quality.veryLow", "settings.graphics.quality.low", "settings.graphics.quality.medium", "settings.graphics.quality.high", "settings.graphics.quality.ultra" });
             dropdownQualityLevel.AssignBinding(BasisSettingsDefaults.QualityLevel);
 
+            PanelDropdown dropdownOpaqueDownsampling = PanelDropdown.CreateNewEntry(qualityGroup.ContentParent);
+            dropdownOpaqueDownsampling.Descriptor.SetTitle(BasisLocalization.Get("settings.graphics.opaqueDownsampling"));
+            dropdownOpaqueDownsampling.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.opaqueDownsampling.tooltip"));
+            dropdownOpaqueDownsampling.AssignLocalizedEntries(
+                new List<string> { "None", "2x Bilinear", "4x Box", "4x Bilinear" },
+                new List<string> { "settings.graphics.opaqueDownsampling.none", "settings.graphics.opaqueDownsampling.2xBilinear", "settings.graphics.opaqueDownsampling.4xBox", "settings.graphics.opaqueDownsampling.4xBilinear" },
+                new List<string> { "settings.graphics.opaqueDownsampling.none.tooltip", "settings.graphics.opaqueDownsampling.2xBilinear.tooltip", "settings.graphics.opaqueDownsampling.4xBox.tooltip", "settings.graphics.opaqueDownsampling.4xBilinear.tooltip" });
+            dropdownOpaqueDownsampling.AssignBinding(BasisSettingsDefaults.OpaqueDownsampling);
+
             PanelDropdown dropdownShadowQuality = PanelDropdown.CreateNewEntry(qualityGroup.ContentParent);
             dropdownShadowQuality.Descriptor.SetTitle(BasisLocalization.Get("settings.graphics.shadowQuality"));
             dropdownShadowQuality.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.shadowQuality.tooltip"));
@@ -2370,38 +2472,81 @@ namespace Basis.BasisUI
                 PanelDropdown dropdownGiSolution = PanelDropdown.CreateNewEntry(giGroup.ContentParent);
                 dropdownGiSolution.Descriptor.SetTitle(BasisLocalization.Get("settings.graphics.gi.solution"));
                 dropdownGiSolution.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.gi.solution.tooltip"));
-                AssignLightingSolutionEntries(dropdownGiSolution, BasisLightingSolutions.HasUnityGlobalIllumination, BasisSettingsDefaults.GlobalIlluminationSolution);
+                // AssignLightingSolutionEntries(dropdownGiSolution, BasisLightingSolutions.HasUnityGlobalIllumination, BasisSettingsDefaults.GlobalIlluminationSolution);
+                if (BasisLightingSolutions.PicksUnityGlobalIllumination(BasisSettingsDefaults.GlobalIlluminationSolution.RawValue)) { BasisSettingsDefaults.GlobalIlluminationSolution.SetValue(BasisLightingSolutions.SolutionBasis); }
+                AssignLightingSolutionEntries(dropdownGiSolution, false, BasisSettingsDefaults.GlobalIlluminationSolution);
                 SettingsProviderBottleneckHints.Mark(dropdownGiSolution, BasisFrameCostSide.Gpu);
                 Action<bool> showUnityGi = SettingsProviderUnityLighting.BuildGlobalIllumination(giGroup.ContentParent, RebuildGiLayout);
-
-                PanelDropdown dropdownGiPreset = PanelDropdown.CreateNewEntry(giGroup.ContentParent);
-                dropdownGiPreset.Descriptor.SetTitle(BasisLocalization.Get("settings.graphics.gi.preset"));
-                dropdownGiPreset.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.gi.preset.tooltip"));
-                dropdownGiPreset.AssignLocalizedEntries(
-                    new List<string> { "Natural", "Unnatural" },
-                    new List<string> { "settings.graphics.gi.preset.natural", "settings.graphics.gi.preset.unnatural" });
-                dropdownGiPreset.AssignBinding(BasisSettingsDefaults.GlobalIlluminationPreset);
 
                 bool giCanTrace = BasisGlobalIlluminationRayContext.HardwareSupported;
 
                 PanelDropdown dropdownGiMode = PanelDropdown.CreateNewEntry(giGroup.ContentParent);
                 dropdownGiMode.Descriptor.SetTitle(BasisLocalization.Get("settings.graphics.gi.mode"));
                 dropdownGiMode.Descriptor.SetTooltip(WithRayTracingNote(BasisLocalization.Get("settings.graphics.gi.mode.tooltip"), giCanTrace));
-                dropdownGiMode.AssignLocalizedEntries(
-                    new List<string>(SMModuleGlobalIlluminationURP.ModeOptions),
-                    new List<string> { "settings.graphics.gi.mode.radianceCascades", "settings.graphics.gi.mode.rayTraced" });
+                SMModuleGlobalIlluminationURP.AssignModeEntries(dropdownGiMode);
                 dropdownGiMode.AssignBinding(BasisSettingsDefaults.GlobalIlluminationMode);
+                SMModuleGlobalIlluminationURP.ShowRunningMode(dropdownGiMode);
                 SettingsProviderBottleneckHints.Mark(dropdownGiMode, BasisFrameCostSide.Gpu);
 
-                PanelSlider sliderGiBounceFeedback = PanelSlider.CreateEntryAndBind(
-                    giGroup.ContentParent,
-                    new PanelSlider.SliderSettings(BasisLocalization.Get("settings.graphics.gi.bounceFeedback"),
-                        "",
-                        BasisSettingsDefaults.GI_BOUNCE_FEEDBACK_MIN,
-                        BasisSettingsDefaults.GI_BOUNCE_FEEDBACK_MAX,
-                        false, 2, ValueDisplayMode.Raw),
-                    BasisSettingsDefaults.GlobalIlluminationBounceFeedback);
-                sliderGiBounceFeedback.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.gi.bounceFeedback.tooltip"));
+                PanelDropdown dropdownGiPathTracerBackend = null;
+                if (BasisExternalRayTracer.BackendSelectable)
+                {
+                    dropdownGiPathTracerBackend = PanelDropdown.CreateNewEntry(giGroup.ContentParent);
+                    dropdownGiPathTracerBackend.Descriptor.SetTitle(BasisLocalization.Get("settings.graphics.gi.pathTracerBackend"));
+                    dropdownGiPathTracerBackend.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.gi.pathTracerBackend.tooltip"));
+                    dropdownGiPathTracerBackend.AssignLocalizedEntries(
+                        new List<string>(SMModuleGlobalIlluminationURP.PathTracerBackendOptions),
+                        new List<string> { "settings.graphics.gi.pathTracerBackend.directx", "settings.graphics.gi.pathTracerBackend.vulkan" });
+                    dropdownGiPathTracerBackend.AssignBinding(BasisSettingsDefaults.GlobalIlluminationPathTracerBackend);
+                }
+
+                PanelDropdown dropdownGiPathTracerGpu = null;
+                if (BasisExternalRayTracer.AdapterSelectable)
+                {
+                    List<string> gpuEntries = new List<string> { BasisExternalRayTracer.AdapterDefault };
+                    List<string> gpuLabels = new List<string> { BasisLocalization.Get("settings.graphics.gi.pathTracerGpu.sameAsGame") };
+                    foreach (string gpu in BasisExternalRayTracer.Adapters) { gpuEntries.Add(gpu); gpuLabels.Add(gpu); }
+                    string savedGpu = BasisSettingsDefaults.GlobalIlluminationPathTracerGpu.RawValue;
+                    if (!string.IsNullOrEmpty(savedGpu) && !gpuEntries.Contains(savedGpu)) { gpuEntries.Add(savedGpu); gpuLabels.Add(savedGpu); }
+                    dropdownGiPathTracerGpu = PanelDropdown.CreateNewEntry(giGroup.ContentParent);
+                    dropdownGiPathTracerGpu.Descriptor.SetTitle(BasisLocalization.Get("settings.graphics.gi.pathTracerGpu"));
+                    dropdownGiPathTracerGpu.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.gi.pathTracerGpu.tooltip"));
+                    dropdownGiPathTracerGpu.AssignEntries(gpuEntries, gpuLabels);
+                    dropdownGiPathTracerGpu.AssignBinding(BasisSettingsDefaults.GlobalIlluminationPathTracerGpu);
+                }
+
+                PanelToggle toggleGiPathTracerInProcess = null;
+                if (BasisExternalRayTracer.IsWindows)
+                {
+                    toggleGiPathTracerInProcess = PanelToggle.CreateNewEntry(giGroup.ContentParent);
+                    toggleGiPathTracerInProcess.Descriptor.SetTitle(BasisLocalization.Get("settings.graphics.gi.pathTracerInProcess"));
+                    toggleGiPathTracerInProcess.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.gi.pathTracerInProcess.tooltip"));
+                    toggleGiPathTracerInProcess.AssignBinding(BasisSettingsDefaults.GlobalIlluminationPathTracerInProcess);
+                }
+
+                PanelDropdown dropdownGiPathTracerRays = PanelDropdown.CreateNewEntry(giGroup.ContentParent);
+                dropdownGiPathTracerRays.Descriptor.SetTitle(BasisLocalization.Get("settings.graphics.gi.pathTracerRays"));
+                dropdownGiPathTracerRays.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.gi.pathTracerRays.tooltip"));
+                dropdownGiPathTracerRays.AssignLocalizedEntries(
+                    new List<string>(SMModuleGlobalIlluminationURP.PathTracerRayOptions),
+                    new List<string> { "settings.graphics.gi.pathTracerRays.auto", "settings.graphics.gi.pathTracerRays.2", "settings.graphics.gi.pathTracerRays.4", "settings.graphics.gi.pathTracerRays.8", "settings.graphics.gi.pathTracerRays.16", "settings.graphics.gi.pathTracerRays.32" });
+                dropdownGiPathTracerRays.AssignBinding(BasisSettingsDefaults.GlobalIlluminationPathTracerRays);
+                SettingsProviderBottleneckHints.Mark(dropdownGiPathTracerRays, BasisFrameCostSide.Gpu);
+
+                PanelDropdown dropdownGiPathTracerAvatarRays = PanelDropdown.CreateNewEntry(giGroup.ContentParent);
+                dropdownGiPathTracerAvatarRays.Descriptor.SetTitle(BasisLocalization.Get("settings.graphics.gi.pathTracerAvatarRays"));
+                dropdownGiPathTracerAvatarRays.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.gi.pathTracerAvatarRays.tooltip"));
+                dropdownGiPathTracerAvatarRays.AssignLocalizedEntries(
+                    new List<string>(SMModuleGlobalIlluminationURP.PathTracerAvatarRayOptions),
+                    new List<string> { "settings.graphics.gi.pathTracerAvatarRays.off", "settings.graphics.gi.pathTracerRays.2", "settings.graphics.gi.pathTracerRays.4", "settings.graphics.gi.pathTracerRays.8", "settings.graphics.gi.pathTracerRays.16" });
+                dropdownGiPathTracerAvatarRays.AssignBinding(BasisSettingsDefaults.GlobalIlluminationPathTracerAvatarRays);
+                SettingsProviderBottleneckHints.Mark(dropdownGiPathTracerAvatarRays, BasisFrameCostSide.Gpu);
+
+                PanelToggle toggleGiPathTracerRestir = PanelToggle.CreateNewEntry(giGroup.ContentParent);
+                toggleGiPathTracerRestir.Descriptor.SetTitle(BasisLocalization.Get("settings.graphics.gi.pathTracerRestir"));
+                toggleGiPathTracerRestir.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.gi.pathTracerRestir.tooltip"));
+                toggleGiPathTracerRestir.AssignBinding(BasisSettingsDefaults.GlobalIlluminationPathTracerRestir);
+                SettingsProviderBottleneckHints.Mark(toggleGiPathTracerRestir, BasisFrameCostSide.Gpu);
 
                 PanelToggle toggleGiWorldSpace = PanelToggle.CreateNewEntry(giGroup.ContentParent);
                 toggleGiWorldSpace.AssignBinding(BasisSettingsDefaults.GlobalIlluminationWorldSpace);
@@ -2439,9 +2584,7 @@ namespace Basis.BasisUI
                 PanelDropdown dropdownGiResolution = PanelDropdown.CreateNewEntry(giGroup.ContentParent);
                 dropdownGiResolution.Descriptor.SetTitle(BasisLocalization.Get("settings.graphics.gi.resolution"));
                 dropdownGiResolution.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.gi.resolution.tooltip"));
-                dropdownGiResolution.AssignLocalizedEntries(
-                    new List<string> { "Full", "Half", "Quarter" },
-                    new List<string> { "settings.graphics.gi.resolution.full", "settings.graphics.gi.resolution.half", "settings.graphics.gi.resolution.quarter" });
+                dropdownGiResolution.AssignEntries(GiResolutionValues, GiResolutionLabels(false));
                 dropdownGiResolution.AssignBinding(BasisSettingsDefaults.GlobalIlluminationResolution);
                 SettingsProviderBottleneckHints.Mark(dropdownGiResolution, BasisFrameCostSide.Gpu);
 
@@ -2557,16 +2700,6 @@ namespace Basis.BasisUI
                 toggleGiCascadeMergeFix.Descriptor.SetTitle(BasisLocalization.Get("settings.graphics.gi.cascadeMergeFix"));
                 toggleGiCascadeMergeFix.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.gi.cascadeMergeFix.tooltip"));
                 SettingsProviderBottleneckHints.Mark(toggleGiCascadeMergeFix, BasisFrameCostSide.Gpu);
-
-                PanelSlider sliderGiSmoothing = PanelSlider.CreateEntryAndBind(
-                    giAdvanced.ContentParent,
-                    new PanelSlider.SliderSettings(BasisLocalization.Get("settings.graphics.gi.smoothing"),
-                        "",
-                        BasisSettingsDefaults.GI_SMOOTHING_MIN,
-                        BasisSettingsDefaults.GI_SMOOTHING_MAX,
-                        false, 2, ValueDisplayMode.Raw),
-                    BasisSettingsDefaults.GlobalIlluminationSmoothing);
-                sliderGiSmoothing.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.gi.smoothing.tooltip"));
 
                 PanelToggle toggleGiWideBlur = PanelToggle.CreateNewEntry(giAdvanced.ContentParent);
                 toggleGiWideBlur.AssignBinding(BasisSettingsDefaults.GlobalIlluminationWideBlur);
@@ -2709,36 +2842,23 @@ namespace Basis.BasisUI
                 PanelSectionToggleHelpers.FinalizeCollapsibleGroup(giAdvancedToggle, giAdvanced, false,
                     _ => RebuildGiLayout());
 
-                // Snaps the three sliders below to a look rather than a value: Natural is each at its
-                // own default, Unnatural is each at the extreme end of its own range. ApplyDrivenValue
-                // rather than SetValue, because SetValue never touches the Slider component itself -
-                // only ApplyDrivenValue (via SetValueWithoutNotify) moves the handle and fill to match,
-                // the same way a thumbstick bind or a reset drives a control it does not own.
-                void ApplyGiPreset(string preset)
-                {
-                    bool unnatural = preset == "Unnatural";
-                    sliderGiIntensity.ApplyDrivenValue(unnatural
-                        ? BasisSettingsDefaults.GI_INTENSITY_MAX
-                        : BasisSettingsDefaults.GlobalIlluminationIntensity.DefaultValue.GetDefault());
-                    sliderGiSaturation.ApplyDrivenValue(unnatural
-                        ? BasisSettingsDefaults.GI_SATURATION_MAX
-                        : BasisSettingsDefaults.GlobalIlluminationSaturation.DefaultValue.GetDefault());
-                    sliderGiEmitterIntensity.ApplyDrivenValue(unnatural
-                        ? BasisSettingsDefaults.GI_EMITTER_INTENSITY_MAX
-                        : BasisSettingsDefaults.GlobalIlluminationEmitterIntensity.DefaultValue.GetDefault());
-                }
-                dropdownGiPreset.OnValueChanged += ApplyGiPreset;
-
                 void SetGiRowsActive(bool val)
                 {
-                    bool basis = val && !BasisLightingSolutions.PicksUnityGlobalIllumination(dropdownGiSolution.Value);
+                    bool basisSolution = !BasisLightingSolutions.PicksUnityGlobalIllumination(dropdownGiSolution.Value);
+                    bool basis = val && basisSolution;
                     bool rayTraced = basis && giCanTrace && dropdownGiMode.Value == "Ray Traced";
-                    dropdownGiSolution.Descriptor.SetActive(val);
+                    // dropdownGiSolution.Descriptor.SetActive(val);
+                    dropdownGiSolution.Descriptor.SetActive(false);
                     showUnityGi(val && !basis);
-                    dropdownGiPreset.Descriptor.SetActive(basis);
-                    dropdownGiMode.Descriptor.SetActive(basis);
+                    dropdownGiMode.Descriptor.SetActive(basisSolution);
+                    bool pathTracedPicked = basisSolution && dropdownGiMode.Value == "Path Traced (Baked)";
+                    bool pathTraced = basis && pathTracedPicked;
+                    if (dropdownGiPathTracerBackend != null) { dropdownGiPathTracerBackend.Descriptor.SetActive(pathTracedPicked); }
+                    if (dropdownGiPathTracerGpu != null) { dropdownGiPathTracerGpu.Descriptor.SetActive(pathTracedPicked); }
+                    dropdownGiPathTracerRays.Descriptor.SetActive(pathTraced);
+                    dropdownGiPathTracerAvatarRays.Descriptor.SetActive(pathTraced);
+                    toggleGiPathTracerRestir.Descriptor.SetActive(pathTraced);
                     bool cascades = basis && !rayTraced;
-                    sliderGiBounceFeedback.Descriptor.SetActive(cascades && toggleGiTemporal.Value);
                     toggleGiWorldSpace.Descriptor.SetActive(cascades);
                     sliderGiWorldLevels.Descriptor.SetActive(cascades && toggleGiWorldSpace.Value);
                     sliderGiWorldVoxelSize.Descriptor.SetActive(cascades && toggleGiWorldSpace.Value);
@@ -2754,11 +2874,11 @@ namespace Basis.BasisUI
                     dropdownGiSkinned.Descriptor.SetActive(rayTraced);
                     dropdownGiQuality.Descriptor.SetActive(basis);
                     dropdownGiResolution.Descriptor.SetActive(basis);
+                    if (basis) { dropdownGiResolution.AssignEntries(GiResolutionValues, GiResolutionLabels(pathTraced)); }
                     sliderGiIntensity.Descriptor.SetActive(basis);
                     sliderGiSaturation.Descriptor.SetActive(basis);
                     sliderGiObscurance.Descriptor.SetActive(basis);
                     sliderGiRayLength.Descriptor.SetActive(basis);
-                    sliderGiSmoothing.Descriptor.SetActive(basis);
                     toggleGiWideBlur.Descriptor.SetActive(basis);
                     toggleGiAlternateEyes.Descriptor.SetActive(cascades);
                     toggleGiTemporal.Descriptor.SetActive(basis);
@@ -3300,8 +3420,8 @@ namespace Basis.BasisUI
             PanelSectionToggleHelpers.FinalizeCollapsibleGroup(avatarsToggle, avatarsGroup, false,
                 _ => RebuildGroup(avatarsGroup));
 
-            // --- Foveated rendering: only where there is something to offer ---
-            if (BasisDeviceManagement.IsCurrentModeVR() || BasisVariableRateShadingFeature.IsSupported)
+            // --- Foveated rendering: only where there is something to offer; on desktop only with Show Developer Tab ---
+            if (BasisDeviceManagement.IsCurrentModeVR() || (BasisVariableRateShadingFeature.IsSupported && BasisSettingsDefaults.ShowDeveloperTab.RawValue))
             {
                 PanelElementDescriptor foveatedGroup = CreateSection("settings.graphics.group.foveated", out PanelSectionToggle foveatedToggle);
 
@@ -3316,7 +3436,7 @@ namespace Basis.BasisUI
                     sliderFoveatedRendering.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.foveated.tooltip"));
                 }
 
-                // Gaze-foveated variable rate shading: Direct3D12 only, the rows are not built elsewhere.
+                // Gaze-foveated variable rate shading: Direct3D12, or Direct3D11 on NVIDIA; the rows are not built elsewhere.
                 if (BasisVariableRateShadingFeature.IsSupported)
                 {
                     PanelToggle toggleVrsVr = PanelToggle.CreateNewEntry(foveatedGroup.ContentParent);
@@ -3340,12 +3460,29 @@ namespace Basis.BasisUI
                         BasisSettingsDefaults.VrsFovealOuterRadius);
                     sliderVrsOuter.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.vrs.outer.tooltip"));
 
+                    PanelToggle toggleVrsAdaptive = PanelToggle.CreateNewEntry(foveatedGroup.ContentParent);
+                    toggleVrsAdaptive.Descriptor.SetTitle(BasisLocalization.Get("settings.graphics.vrs.adaptive"));
+                    toggleVrsAdaptive.Descriptor.SetTooltip(BasisLocalization.Get("settings.graphics.vrs.adaptive.tooltip"));
+                    toggleVrsAdaptive.AssignBinding(BasisSettingsDefaults.VrsContentAdaptive);
+
+                    PanelToggle[] gazeEffectToggles =
+                    {
+                        CreateGazeEffectToggle(foveatedGroup, "settings.graphics.vrs.gazeReflections", BasisSettingsDefaults.GazeFoveateReflections),
+                        CreateGazeEffectToggle(foveatedGroup, "settings.graphics.vrs.gazeFog", BasisSettingsDefaults.GazeFoveateFog),
+                        CreateGazeEffectToggle(foveatedGroup, "settings.graphics.vrs.gazeGI", BasisSettingsDefaults.GazeFoveateGI),
+                        CreateGazeEffectToggle(foveatedGroup, "settings.graphics.vrs.gazeRtGI", BasisSettingsDefaults.GazeFoveateRayTracedGI),
+                    };
+
                     sliderVrsInner.Descriptor.SetActive(toggleVrsVr.Value);
                     sliderVrsOuter.Descriptor.SetActive(toggleVrsVr.Value);
+                    toggleVrsAdaptive.Descriptor.SetActive(toggleVrsVr.Value);
+                    foreach (PanelToggle t in gazeEffectToggles) t.Descriptor.SetActive(toggleVrsVr.Value);
                     toggleVrsVr.OnValueChanged += (val) =>
                     {
                         sliderVrsInner.Descriptor.SetActive(val);
                         sliderVrsOuter.Descriptor.SetActive(val);
+                        toggleVrsAdaptive.Descriptor.SetActive(val);
+                        foreach (PanelToggle t in gazeEffectToggles) t.Descriptor.SetActive(val);
                         RebuildGroup(foveatedGroup);
                     };
                 }
@@ -3704,7 +3841,7 @@ namespace Basis.BasisUI
             renderingToggle.SetTitle(BasisLocalization.Get("settings.developer.group.rendering"));
             int renderingStart = container.childCount;
 
-            // Only Direct3D12 can do VRS at all, so on DX11/Vulkan/Metal the row is not built
+            // Only Direct3D12, and Direct3D11 on NVIDIA, can do VRS here, so elsewhere the row is not built
             // rather than shown greyed out.
             if (BasisVariableRateShadingFeature.IsSupported)
             {
@@ -4075,7 +4212,7 @@ namespace Basis.BasisUI
             List<string> keys = new List<string> { BasisLightingSolutions.SolutionLabelKeys[0] };
             if (unityAvailable)
             {
-                entries.Add(BasisLightingSolutions.SolutionUnity);
+                entries.Add(BasisLightingSolutions.SolutionBuiltin);
                 keys.Add(BasisLightingSolutions.SolutionLabelKeys[1]);
             }
             dropdown.AssignLocalizedEntries(entries, keys);
@@ -4126,8 +4263,14 @@ namespace Basis.BasisUI
             BasisSettingsDefaults.DevVariableRateShading.ResetToDefault();
             BasisSettingsDefaults.VrsFovealInnerRadius.ResetToDefault();
             BasisSettingsDefaults.VrsFovealOuterRadius.ResetToDefault();
+            BasisSettingsDefaults.VrsContentAdaptive.ResetToDefault();
+            BasisSettingsDefaults.GazeFoveateReflections.ResetToDefault();
+            BasisSettingsDefaults.GazeFoveateFog.ResetToDefault();
+            BasisSettingsDefaults.GazeFoveateGI.ResetToDefault();
+            BasisSettingsDefaults.GazeFoveateRayTracedGI.ResetToDefault();
 
             BasisSettingsDefaults.HDRSupport.ResetToDefault();
+            BasisSettingsDefaults.OpaqueDownsampling.ResetToDefault();
             BasisSettingsDefaults.MemoryAllocation.ResetToDefault();
             BasisSettingsDefaults.RenderResolution.ResetToDefault();
             BasisSettingsDefaults.DynamicResolutionEnabled.ResetToDefault();
@@ -4184,7 +4327,6 @@ namespace Basis.BasisUI
             BasisSettingsDefaults.UseGlobalIllumination.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationSolution.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationMode.ResetToDefault();
-            BasisSettingsDefaults.GlobalIlluminationPreset.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationLayers.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationObscuranceRadius.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationFadeDistance.ResetToDefault();
@@ -4196,13 +4338,18 @@ namespace Basis.BasisUI
             BasisSettingsDefaults.GlobalIlluminationQuality.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationResolution.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationFallback.ResetToDefault();
+            BasisSettingsDefaults.GlobalIlluminationPathTracerBackend.ResetToDefault();
+            BasisSettingsDefaults.GlobalIlluminationPathTracerGpu.ResetToDefault();
+            BasisSettingsDefaults.GlobalIlluminationPathTracerInProcess.ResetToDefault();
+            BasisSettingsDefaults.GlobalIlluminationPathTracerRays.ResetToDefault();
+            BasisSettingsDefaults.GlobalIlluminationPathTracerAvatarRays.ResetToDefault();
+            BasisSettingsDefaults.GlobalIlluminationPathTracerRestir.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationIgnoreBakedEmission.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationLightmappedReceive.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationIntensity.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationSaturation.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationObscurance.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationRayLength.ResetToDefault();
-            BasisSettingsDefaults.GlobalIlluminationBounceFeedback.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationCascadeOverride.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationCascadeCount.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationCascadeSpacing.ResetToDefault();
@@ -4211,7 +4358,6 @@ namespace Basis.BasisUI
             BasisSettingsDefaults.GlobalIlluminationWorldSpace.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationWorldLevels.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationWorldVoxelSize.ResetToDefault();
-            BasisSettingsDefaults.GlobalIlluminationSmoothing.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationTemporalResponse.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationTemporalFilter.ResetToDefault();
             BasisSettingsDefaults.GlobalIlluminationWideBlur.ResetToDefault();
@@ -4609,6 +4755,7 @@ namespace Basis.BasisUI
             BasisSettingsDefaults.DisablePropPickup.ResetToDefault();
             BasisSettingsDefaults.DisableVRAutoHold.ResetToDefault();
             BasisSettingsDefaults.JiggleGrabInteractions.ResetToDefault();
+            BasisSettingsDefaults.WeatherWindMovesJiggle.ResetToDefault();
             BasisSettingsDefaults.ContactsFromOthers.ResetToDefault();
             BasisSettingsDefaults.BodyHaptics.ResetToDefault();
             BasisSettingsDefaults.BodyHapticsFromOthers.ResetToDefault();

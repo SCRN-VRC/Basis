@@ -257,9 +257,12 @@ namespace Basis.Scripts.Device_Management
 
             // Detect Wine/Proton once up front so any subsystem can branch on it.
             BasisProtonDetection.Initialize();
+            BasisSafeBoot.Begin();
             BasisGpuDetection.Initialize();
+            BasisSafeBoot.Step("gpu detected");
 
             StaticCurrentMode = BasisConstants.None;
+            using BasisSettingsSystem.QualityDeferScope bootQuality = BasisSettingsSystem.DeferQualityRefresh();
             try
             {
                 BasisSettingsSystem.Initialize();
@@ -268,16 +271,20 @@ namespace Basis.Scripts.Device_Management
                 {
                     BasisSettingsDefaults.LoadAll();
                 }
+                BasisSafeBoot.ApplySettings();
+                BasisSafeBoot.Step("settings loaded");
+                BasisSettingsModeScope.Initialize();
                 Basis.BasisUI.BasisLocalization.Initialize();
-                Basis.BasisUI.BasisTMPFontFallbacks.RefreshJapanesePriority();
+                Basis.BasisUI.BasisTMPFontFallbacks.RefreshCjkPriority();
                 // First thing after the settings land: a renderer swap can only happen by
                 // relaunching, so it has to be decided before anything is built to throw away.
-                Basis.Scripts.Rendering.BasisGraphicsApiSelection.ApplyStartupSetting();
-                BasisPersistentDataMigrationPrompt.ShowIfPending();
+                if (!BasisSafeBoot.SafeMode) { Basis.Scripts.Rendering.BasisGraphicsApiSelection.ApplyStartupSetting(); }
+                BasisSafeBoot.Step("graphics api");
                 Basis.BasisUI.SettingsProvider.ApplyJiggleStartupSettings();
                 // Applied here and nowhere else: the GPU Resident Drawer rebuild this triggers is only
                 // cheap while the loading scene is the whole scene.
                 Basis.Scripts.Rendering.BasisGpuOcclusionCulling.ApplyStartupSetting();
+                BasisSafeBoot.Step("startup settings applied");
             }
             catch (Exception e)
             {
@@ -287,6 +294,7 @@ namespace Basis.Scripts.Device_Management
             try
             {
                 await Initialize();
+                BasisSafeBoot.FinishLater();
             }
             catch (Exception e)
             {
@@ -316,7 +324,7 @@ namespace Basis.Scripts.Device_Management
         /// <summary>
         /// Starts asynchronous per-frame device work (e.g. the SteamVR input update on a worker
         /// thread). Called by the driver in Update; <see cref="SimulateJoin"/> joins that work at
-        /// the top of LateUpdate before any main-thread reader consumes it.
+        /// the start of the LateUpdate device block, before any main-thread reader consumes it.
         /// </summary>
         public void SimulateKick()
         {
@@ -364,6 +372,7 @@ namespace Basis.Scripts.Device_Management
             BasisAvatarFactory.Initialize();
             BasisPlayerFactory.Initialize();
             BasisXRManagement.Initialize();
+            BasisSafeBoot.Step("xr management");
             BasisCommandLineArgs.Initialize(BakedInCommandLineArgs, out ForcedDefault);
 
             //legacy!!! delete in a few months!
@@ -393,13 +402,18 @@ namespace Basis.Scripts.Device_Management
                 }
             }
 
+            BasisSafeBoot.Step("creating local player");
             await BasisPlayerFactory.CreateLocalPlayer(new InstantiationParameters(transform, true));
+            BasisSafeBoot.Step("starting permanent devices");
             StartAllStartIfPermanentlyExists();
+            BasisSafeBoot.Step("switching to default mode");
             await SwitchSetModeToDefault();
+            BasisSafeBoot.Step($"mode {StaticCurrentMode}");
 
             SubscribeEvents();
 
             await BasisActionDriver.LoadBindings();
+            BasisSafeBoot.Step("bindings loaded");
 
             SetupAutoSwap();
             OnInitializationCompleted?.Invoke();
@@ -465,11 +479,10 @@ namespace Basis.Scripts.Device_Management
             {
                 bool currentIsVR = IsCurrentModeVR();
                 bool newIsDesktop = string.Equals(newMode, BasisConstants.Desktop, StringComparison.Ordinal);
-                bool newIsVR = string.Equals(newMode, BasisConstants.OpenVRLoader, StringComparison.Ordinal) ||
-                               string.Equals(newMode, BasisConstants.OpenXRLoader, StringComparison.Ordinal);
+                bool newIsVR = IsVRMode(newMode);
 
                 // VR → Desktop: soft switch, keeping XR runtime alive
-                if (currentIsVR && newIsDesktop)
+                if (currentIsVR && newIsDesktop && !string.Equals(StaticCurrentMode, BasisConstants.WebXRLoader, StringComparison.Ordinal))
                 {
                     await SoftSwitchToDesktop();
                     return;
@@ -531,7 +544,7 @@ namespace Basis.Scripts.Device_Management
                 }
             }
 
-            BasisSettingsSystem.LoadAllSettings();
+            BasisSettingsSystem.ReapplyAllSettings();
 #if !BASIS_DISABLE_MICROPHONE
             SMDMicrophone.LoadInMicrophoneData(mode);
 #endif
@@ -654,6 +667,7 @@ namespace Basis.Scripts.Device_Management
 
             AllInputDevices.Add(input);
             BasisSettingsSystem.ReapplySettings();
+            BasisAvatarIKStageCalibration.Persistence.OnDeviceAdded(input);
             TryRestoreCachedRole(input);
 
             return true;
@@ -911,6 +925,8 @@ namespace Basis.Scripts.Device_Management
                 OnInitializationCompleted += RunAfterInitialized;
                 BasisSettingsDefaults.EnableFBT.OnChanged += OnEnableFBTChanged;
                 BasisSettingsDefaults.TrackerVisuals.OnChanged += OnTrackerVisualsChanged;
+                Basis.Scripts.Drivers.BasisLocalAvatarDriver.CalibrationComplete += BasisAvatarIKStageCalibration.Persistence.OnLocalAvatarReady;
+                OnBootModeChanged += BasisAvatarIKStageCalibration.Persistence.OnModeChanged;
                 BasisLocalPlayer.AfterSimulateOnRender.AddAction(98, ApplyAllDeviceMovement);
                 HasEvents = true;
             }
@@ -926,6 +942,8 @@ namespace Basis.Scripts.Device_Management
                 OnInitializationCompleted -= RunAfterInitialized;
                 BasisSettingsDefaults.EnableFBT.OnChanged -= OnEnableFBTChanged;
                 BasisSettingsDefaults.TrackerVisuals.OnChanged -= OnTrackerVisualsChanged;
+                Basis.Scripts.Drivers.BasisLocalAvatarDriver.CalibrationComplete -= BasisAvatarIKStageCalibration.Persistence.OnLocalAvatarReady;
+                OnBootModeChanged -= BasisAvatarIKStageCalibration.Persistence.OnModeChanged;
                 BasisLocalPlayer.AfterSimulateOnRender.RemoveAction(98, ApplyAllDeviceMovement);
                 HasEvents = false;
             }
@@ -1090,7 +1108,8 @@ namespace Basis.Scripts.Device_Management
         /// </summary>
         public static bool IsVRMode(string mode) =>
             string.Equals(mode, BasisConstants.OpenVRLoader, StringComparison.Ordinal) ||
-            string.Equals(mode, BasisConstants.OpenXRLoader, StringComparison.Ordinal);
+            string.Equals(mode, BasisConstants.OpenXRLoader, StringComparison.Ordinal) ||
+            string.Equals(mode, BasisConstants.WebXRLoader, StringComparison.Ordinal);
 
         /// <summary>
         /// Whether <paramref name="mode"/> can be entered right now.
@@ -1112,7 +1131,7 @@ namespace Basis.Scripts.Device_Management
 
             if (string.Equals(mode, BasisConstants.Desktop, StringComparison.Ordinal))
             {
-                if (IsStandaloneDevice && IsCurrentModeVR())
+                if (IsStandaloneDevice && IsCurrentModeVR() && !string.Equals(StaticCurrentMode, BasisConstants.WebXRLoader, StringComparison.Ordinal))
                 {
                     blockedReason = BasisLocalization.Get("settings.platform.standaloneNoDesktop");
                     return false;
@@ -1229,7 +1248,7 @@ namespace Basis.Scripts.Device_Management
                 }
             }
 
-            BasisSettingsSystem.LoadAllSettings();
+            BasisSettingsSystem.ReapplyAllSettings();
 #if !BASIS_DISABLE_MICROPHONE
             SMDMicrophone.LoadInMicrophoneData(vrMode);
 #endif

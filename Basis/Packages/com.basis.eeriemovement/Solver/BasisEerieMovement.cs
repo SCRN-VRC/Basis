@@ -34,7 +34,6 @@ namespace Basis.IK
         public BasisBoneHandle handleRightLowerArmTwist, handleLeftUpperLeg, handleLeftLowerLeg, handleLeftFoot;
         public BasisBoneHandle handleLeftToe, handleRightUpperLeg, handleRightLowerLeg, handleRightFoot, handleRightToe;
         public NativeArray<BasisBoneHandle> chainHeadToSpine;
-        public NativeArray<BasisSpineRestFrame> chainSpineRestFrames;
         public RalivIKSpine.SpineData SpineData;
         public int chainChestIdx, chainTorsoTopIdx;
         public Vector3 targetPositionHead, targetPositionHips;
@@ -58,9 +57,6 @@ namespace Basis.IK
         public BasisEeriePlan plan;
         public float tposeBakeScale;
         public float tposeArmFitScale, tposeTorsoFitScale;
-        public Vector3 tposeLengthNeckToHips, tposeHeadToNeckLocal, tposeLeftShoulderLocalDir;
-        public Vector3 tposeRightShoulderLocalDir;
-        public Quaternion tposeLeftShoulderRot, tposeRightShoulderRot, tposeChestRot;
         public float tposeShoulderToHandLeft, tposeShoulderToHandRight, tposeClavicleLenLeft, tposeClavicleLenRight;
         public float tposeShoulderToElbowLeft, tposeShoulderToElbowRight;
         // Back-of-hand direction in each hand bone's local space, captured in T-pose (zero = unknown).
@@ -68,21 +64,15 @@ namespace Basis.IK
         public Quaternion tposeLeftLowerArmTwistBind, tposeLeftLowerArmChildBind, tposeRightLowerArmTwistBind;
         public Quaternion tposeRightLowerArmChildBind, tposeLeftUpperArmTwistBind, tposeLeftUpperArmChildBind;
         public Quaternion tposeRightUpperArmTwistBind, tposeRightUpperArmChildBind;
-        public int spineMaxIterations;
-        public float spineTolerance, minHeadSpineHeight, minFactor, maxFactor;
+        public float minHeadSpineHeight;
         public float moveBodyBackWhenCrouching, crouchDepth, standingHeadHeight;
-        public float restChordHeadHips, restChordHeadLumbar, restChordHeadUpper, restReachHeadLumbar;
-        public Quaternion chestTrackedRot, chestRestFromHead;
+        public const float SharedLockHipFollow = 0.5f;
         public const float SpineHeadFollow = 0.3f; // How much spine bends with head, no hip tracker,
-        public const float TrackedHipsPositionFollow = 1f;
-        public const float TrackedHipsRotationFollow = 0f;
         public bool shoulderSolveEnabled;
         public float shoulderElevationFactor, shoulderProtractionFactor, shoulderTrackerBlendTime;
-        public bool protectElbow, collideTrackedElbow;
+        public bool elbowHintRotationOnly, lockHips, lockBoth;
         public float armSwivelSmoothTime, armSwivelMaxRateDeg;
-        public bool collisionsEnabled;
-        public float chestRadius, collisionSkin, handRadius, handSkin;
-        public NativeArray<BasisChestSpringState> chestSpring;
+        public float elbowReachSoftness, kneeReachSoftness;
         public NativeArray<BasisArmState> armState;
         public NativeArray<BasisLegSlotState> legState;
         public NativeArray<BasisLegDiagnostics> legDiagnostics;
@@ -224,8 +214,6 @@ namespace Basis.IK
             tposeClavicleLenRight *= k;
             tposeShoulderToElbowLeft *= k;
             tposeShoulderToElbowRight *= k;
-            tposeHeadToNeckLocal *= k;
-            tposeLengthNeckToHips *= k;
             RescaleRalivSpineIK(k);
 
             tposeBakeScale = newScale;
@@ -259,8 +247,6 @@ namespace Basis.IK
         public void Destroy()
         {
             if (chainHeadToSpine.IsCreated) chainHeadToSpine.Dispose();
-            if (chainSpineRestFrames.IsCreated) chainSpineRestFrames.Dispose();
-            if (chestSpring.IsCreated) chestSpring.Dispose();
             if (armState.IsCreated) armState.Dispose();
             if (legState.IsCreated) legState.Dispose();
             if (legDiagnostics.IsCreated) legDiagnostics.Dispose();

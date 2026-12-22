@@ -24,6 +24,27 @@ namespace Basis.BasisUI
         public override string IconAddress => _iconAddress;
         public override int Order => 50; // after static items
         public override bool Hidden => false;
+        public override string FavouriteKey => PinnedFavouriteKey(_key.Url);
+        public override bool FavouriteIsToggle => true;
+        public override bool FavouriteOn => IsSpawned;
+        public override void SetFavouriteOn(bool on)
+        {
+            if (on != IsSpawned) RunAction();
+        }
+
+        public static string PinnedFavouriteKey(string url)
+        {
+            if (string.IsNullOrEmpty(url)) return null;
+            uint hash = 2166136261;
+            var chars = new System.Text.StringBuilder("menu.pinned.", 12 + System.Math.Min(url.Length, 96) + 9);
+            for (int i = 0; i < url.Length; i++)
+            {
+                char c = url[i];
+                hash = (hash ^ c) * 16777619;
+                if (i < 96) chars.Append((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-' ? c : '_');
+            }
+            return chars.Append('.').Append(hash.ToString("x8")).ToString();
+        }
 
         private PanelButton _boundButton;
         private static bool _registryHooked;
@@ -53,7 +74,11 @@ namespace Basis.BasisUI
         {
             if (_registryHooked) return;
             _registryHooked = true;
-            BasisRuntimeSpawnRegistry.OnRegistryChanged += (_, __) => RefreshAllIndicators();
+            BasisRuntimeSpawnRegistry.OnRegistryChanged += (_, __) =>
+            {
+                RefreshAllIndicators();
+                BasisSettingFavourites.MenuChanged();
+            };
         }
 
         private static void RefreshAllIndicators()
@@ -136,10 +161,35 @@ namespace Basis.BasisUI
                     }
                     else
                     {
-                        BasisDebug.LogError($" Unable to build pinned provider for item = {key.Url} failed to get item from cache");
+                        BuildWhenCached(key);
                     }
                 }
             }
+        }
+
+        private static async void BuildWhenCached(BasisDataStoreItemKeys.ItemKey key)
+        {
+            try
+            {
+                await CachedMetaData.PreloadMetaDataForItem(key);
+            }
+            catch (System.Exception ex)
+            {
+                BasisDebug.LogError(ex);
+            }
+            if (!CachedMetaData.TryGetMeta(key.Url, out _))
+            {
+                BasisDebug.LogError($" Unable to build pinned provider for item = {key.Url} failed to get item from cache");
+                return;
+            }
+            foreach (var provider in BasisMenuBase<BasisMainMenu>.Providers)
+            {
+                if (provider is PinnedItemProvider pinned && pinned._key != null && pinned._key.Url == key.Url)
+                {
+                    return;
+                }
+            }
+            RefreshPinnedProviders();
         }
 
     }

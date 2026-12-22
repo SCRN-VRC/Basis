@@ -14,8 +14,10 @@ using Basis.BasisUI;
 using Basis.Scripts.UI;
 using Basis.Scripts.UI.NamePlate;
 using GatorDragonGames.JigglePhysics;
+#if BASIS_HAS_COMMS
 using HVR.Basis.Comms;
-#if STEAMAUDIO_ENABLED && !UNITY_WEBGL
+#endif
+#if BASIS_HAS_STEAMAUDIO && STEAMAUDIO_ENABLED && !UNITY_WEBGL
 using SteamAudio;
 #endif
 using System;
@@ -289,6 +291,7 @@ namespace Basis.EventDriver
                     }
                 }
             }
+            Basis.Scripts.Networking.BasisP2PManager.DrainDirectInbound();
             // Player join/leave work is budgeted separately so a mass disconnect
             // (hundreds of players at once) can't chain N synchronous GameObject.Destroy
             // calls in a single frame and stall the renderer.
@@ -315,10 +318,12 @@ namespace Basis.EventDriver
                 }
             }
 
+#if BASIS_HAS_COMMS
             using (Prof.OscAcquisition.Auto())
             {
                 OSCAcquisitionServer.Simulate();
             }
+#endif
             using (Prof.PerformanceLimits.Auto())
             {
                 SMModuleAvatarPerformanceLimits.Simulate();
@@ -341,6 +346,10 @@ namespace Basis.EventDriver
             {
                 BasisPerformanceMode.Simulate();
                 BasisHighPlayerCapPerformanceMode.Simulate();
+            }
+            using (Prof.WeatherSimulate.Auto())
+            {
+                Basis.Scripts.Weather.BasisWeather.Simulate();
             }
             // Replays OS file drops collected on the window procedure. Kept on the main thread and
             // out of the WndProc itself: a drop lands in the middle of a native message pump, which
@@ -496,24 +505,21 @@ namespace Basis.EventDriver
             // schedule), and Destroy is end-of-frame deferred, so in-flight jobs stay safe.
             using (Prof.SyncScheduleRemote.Auto())
             {
+                Basis.Scripts.Networking.BasisP2PManager.DrainDirectInbound();
                 Basis.Scripts.Networking.Sync.BasisSyncDriver.ScheduleRemote(DeltaTime);
             }
 
-            // The SteamVR input worker kicked in Update is joined here, ahead of the eye block
-            // (the first main-thread reader of action state this frame).
-            if (BasisDeviceManagement.HasEvents)
-            {
-                BasisDeviceManagement.Instance.SimulateJoin();
-            }
             using (Prof.EyeTrackingSimulate.Auto())
             {
                 Basis.Scripts.Device_Management.EyeTracking.BasisEyeTrackingManager.Simulate();
             }
 
+#if BASIS_HAS_COMMS
             using (Prof.CommsActuators.Auto())
             {
                 HVRCommsUpdateDriver.SimulateActuators();
             }
+#endif
 
             using (Prof.NetworkApply.Auto())
             {
@@ -556,6 +562,11 @@ namespace Basis.EventDriver
             ProfileBegin(PROF_DEVICE_MANAGEMENT);
             if (BasisDeviceManagement.HasEvents)
             {
+                // The SteamVR input worker kicked in Update is joined here, not at the top of LateUpdate:
+                // the eye, comms and network apply stages above never read SteamVR action state (eye
+                // providers hand back gaze cached by the previous device poll), so they overlap the
+                // worker. The device loop and event pump below are the first that may touch it.
+                BasisDeviceManagement.Instance.SimulateJoin();
                 using (Prof.DeviceManagement.Auto())
                 {
                     BasisDeviceManagement.Instance.Simulate();
@@ -742,7 +753,7 @@ namespace Basis.EventDriver
                 catch (Exception ex) { BasisDebug.LogErrorOnce($"ScheduleTransmitJobs failed: {ex}", BasisDebug.LogTag.Event); }
             }
 
-#if STEAMAUDIO_ENABLED && !UNITY_WEBGL
+#if BASIS_HAS_STEAMAUDIO && STEAMAUDIO_ENABLED && !UNITY_WEBGL
             // Stays after the local eye apply: the listener/source gather TAA can share the local
             // player hierarchy with the eye-write job, and the two have never been in flight
             // together — the gather also wants the final camera-side poses for this frame.
@@ -761,6 +772,7 @@ namespace Basis.EventDriver
             }
             ProfileEnd(PROF_REMOTE_AUDIO_APPLY);
 
+#if BASIS_HAS_COMMS
             try
             {
                 using (Prof.BuiltInAddresses.Auto())
@@ -772,6 +784,7 @@ namespace Basis.EventDriver
             {
                 BasisDebug.LogErrorOnce($"HVRBasisBuiltInAddresses.Simulate failed: {ex}", BasisDebug.LogTag.Event);
             }
+#endif
 
             // ── BlendShape apply ──
             if (BasisSettingsDefaults.LocalHeadBlendShapes.RawValue)
@@ -793,10 +806,12 @@ namespace Basis.EventDriver
             {
                 authoredMotionJob = BasisAuthoredMotionSystem.Schedule();
             }
+#if BASIS_HAS_COMMS
             using (Prof.VariableNetworking.Auto())
             {
                 HVRCommsUpdateDriver.SimulateVariableNetworking();
             }
+#endif
             using (Prof.AuthoredMotionComplete.Auto())
             {
                 BasisAuthoredMotionSystem.Complete(authoredMotionJob);
@@ -958,7 +973,7 @@ namespace Basis.EventDriver
             ProfileEnd(PROF_NAMEPLATE_COMPLETE);
             BasisFiniteWatchdog.CheckpointRemote("PostNamePlates");
 
-#if STEAMAUDIO_ENABLED && !UNITY_WEBGL
+#if BASIS_HAS_STEAMAUDIO && STEAMAUDIO_ENABLED && !UNITY_WEBGL
             // ── SteamAudio apply ──
             // After the jiggle pose schedule, not in OnBeforeRender: its reap/push/snapshot
             // main-thread cost overlaps the in-flight pose jobs. Nothing it reads is fresher

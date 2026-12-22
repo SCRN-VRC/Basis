@@ -38,6 +38,7 @@ namespace Basis.BasisUI
             // load all the keys
             await BasisDataStoreItemKeys.LoadKeys();
             await BasisDataStoreItemFolders.EnsureLoaded();
+            await WhenDevicesInitialized();
 
             // cache all items into the meta data
             // build data to be used
@@ -47,7 +48,7 @@ namespace Basis.BasisUI
             // Preload metadata for all items
             try
             {
-                await CachedMetaData.PreloadMetaForItems(data);
+                await CachedMetaData.PreloadMetaForItems(data, background: true);
             }
             catch (Exception ex)
             {
@@ -61,6 +62,20 @@ namespace Basis.BasisUI
             // changes (push on connect, clear on disconnect).
             BasisServerProvidedItems.OnChanged -= OnServerLibraryChanged;
             BasisServerProvidedItems.OnChanged += OnServerLibraryChanged;
+        }
+
+        private static Task WhenDevicesInitialized()
+        {
+            if (Basis.Scripts.Device_Management.BasisDeviceManagement.OnInitializationComplete) return Task.CompletedTask;
+            TaskCompletionSource<bool> ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Done()
+            {
+                Basis.Scripts.Device_Management.BasisDeviceManagement.OnInitializationCompleted -= Done;
+                ready.TrySetResult(true);
+            }
+            Basis.Scripts.Device_Management.BasisDeviceManagement.OnInitializationCompleted += Done;
+            if (Basis.Scripts.Device_Management.BasisDeviceManagement.OnInitializationComplete) Done();
+            return ready.Task;
         }
 
         private static async void OnServerLibraryChanged()
@@ -86,6 +101,7 @@ namespace Basis.BasisUI
             BasisRuntimeSpawnRegistry.OnPendingLoadsChanged -= OnPendingLoadsChanged;
             BasisRuntimeSpawnRegistry.OnPendingLoadProgress -= OnPendingLoadProgress;
             BasisRuntimeSpawnRegistry.OnFailedLoadsChanged -= OnFailedLoadsChanged;
+            BasisNetworkPreloadManager.OnPredownloadChanged -= OnPredownloadChanged;
             BasisShareableRegistry.OnChanged -= OnShareablesRegistryChanged;
             BasisNetworkManagement.OnlocalPermissionsChanged -= ProtectionValidation;
         }
@@ -266,6 +282,7 @@ namespace Basis.BasisUI
             addNewContentButton = tabGroup.AddExtraAction(BasisLocalization.Get("library.addNewContent"), async () => await LibraryProviderDialogAdd.PromptUserForNewContent(panel), new Vector2(70, 80));
             newFolderButton = tabGroup.AddExtraAction(BasisLocalization.Get("library.folder.new"), async () => await PromptCreateFolder(), new Vector2(70, 80));
             if (Basis.Scripts.Platform.BasisDesktopFileDrop.CanPickFiles) tabGroup.AddExtraAction(BasisLocalization.Get("library.openFile"), Basis.Scripts.Platform.BasisDesktopFileDrop.PickFiles, new Vector2(70, 80));
+            AddRegisteredExtraActions(tabGroup);
 
             if (!SyncFoldersTab() && _currentPage == Page.Folders) _currentPage = Page.Avatar;
 
@@ -365,7 +382,7 @@ namespace Basis.BasisUI
             // Local BEE files aren't written to the on-disc meta cache; their connector is already
             // populated on the wrapper by the meta-only pass, so return it directly instead of
             // treating the missing cache entry as a reason to drop the item.
-            if (BasisIOManagement.TryResolveLocalBeePath(item.Url, out _))
+            if (BasisIOManagement.TryResolveLocalBeePath(item.Url, out _) || BasisVrmDocument.IsVrmLocation(item.Url))
             {
                 return wrapper;
             }
@@ -761,6 +778,7 @@ namespace Basis.BasisUI
                     BasisRuntimeSpawnRegistry.OnPendingLoadsChanged -= OnPendingLoadsChanged;
                     BasisRuntimeSpawnRegistry.OnPendingLoadProgress -= OnPendingLoadProgress;
                     BasisRuntimeSpawnRegistry.OnFailedLoadsChanged -= OnFailedLoadsChanged;
+                    BasisNetworkPreloadManager.OnPredownloadChanged -= OnPredownloadChanged;
                     BasisShareableRegistry.OnChanged -= OnShareablesRegistryChanged;
                 }
             }
@@ -787,23 +805,16 @@ namespace Basis.BasisUI
                 {
                     // build data to be used — local persisted keys plus any
                     // session-scoped entries pushed by the current server. When a URL
-                    // exists in both, the server-provided copy wins; this avoids
-                    // duplicate cards and lets the server author the canonical entry
-                    // (mode, password, presentation) for that URL.
-                    var serverItems = BasisServerProvidedItems.Items.Where(k => k.Mode == mode).ToList();
-                    var serverUrls = new HashSet<string>(
-                        serverItems.Select(k => k.Url ?? string.Empty),
-                        StringComparer.OrdinalIgnoreCase);
-                    var data = BasisDataStoreItemKeys.DisplayKeys()
-                        .Where(k => k.Mode == mode && !serverUrls.Contains(k.Url ?? string.Empty))
-                        .Concat(serverItems)
-                        .ToList();
+                    // exists in both, the user's copy wins when it holds its own password
+                    // (servers only hand out key-request markers); otherwise the server copy wins.
+                    var data = BasisServerProvidedItems.MergeWithLocal(BasisDataStoreItemKeys.DisplayKeys(), k => k.Mode == mode);
 
                     // Preload metadata for items in this tab so that filtering/sorting
                     // can use cached meta synchronously.
                     try
                     {
-                        await CachedMetaData.PreloadMetaForItems(data);
+                        Task preload = CachedMetaData.PreloadMetaForItems(data);
+                        await Task.WhenAny(preload, Task.Delay(TabPreloadWaitMilliseconds));
                     }
                     catch (Exception ex)
                     {
@@ -878,6 +889,14 @@ namespace Basis.BasisUI
                                 return DateTime.MinValue;
                             }).ToList();
                             break;
+
+                        case LibraryDateSortMode.BuiltInFirst:
+                            data = data.OrderBy(k => IsEmbeddedAddressable(k) ? 0 : 1).ThenBy(FolderItemName, StringComparer.InvariantCultureIgnoreCase).ToList();
+                            break;
+
+                        case LibraryDateSortMode.ServerProvidedFirst:
+                            data = data.OrderBy(k => BasisServerProvidedItems.IsServerProvided(k) ? 0 : 1).ThenBy(FolderItemName, StringComparer.InvariantCultureIgnoreCase).ToList();
+                            break;
                     }
 
                     // Clear and rebuild the tab content
@@ -908,6 +927,9 @@ namespace Basis.BasisUI
 
                     BasisRuntimeSpawnRegistry.OnFailedLoadsChanged -= OnFailedLoadsChanged;
                     BasisRuntimeSpawnRegistry.OnFailedLoadsChanged += OnFailedLoadsChanged;
+
+                    BasisNetworkPreloadManager.OnPredownloadChanged -= OnPredownloadChanged;
+                    BasisNetworkPreloadManager.OnPredownloadChanged += OnPredownloadChanged;
 
                     BasisShareableRegistry.OnChanged -= OnShareablesRegistryChanged;
                     BasisShareableRegistry.OnChanged += OnShareablesRegistryChanged;
@@ -1072,21 +1094,11 @@ namespace Basis.BasisUI
 
                 if (cachedMeta != null)
                 {
-                    ApplyMetaDataToButton(buttonPanel, cachedMeta, urlKey);
-
-                    if (stack.Count > 1)
-                    {
-                        desc.SetDescription(string.Format(BasisLocalization.Get("library.stack.versions"), stack.Count));
-                        AddStackLayers(buttonPanel, stack);
-                        AddStackCountBadge(buttonPanel, stack.Count);
-                        desc.ForceRebuild();
-                    }
+                    ApplyLoadedCard(buttonPanel, cachedMeta, urlKey, stack);
                 }
                 else if (CachedMetaData.IsNotWorking(urlKey))
                 {
-                    desc.SetTitle(BasisLocalization.Get("library.notWorking"));
-                    desc.SetDescription(urlKey);
-                    desc.ForceRebuild();
+                    ApplyNotWorkingCard(buttonPanel, item);
                 }
                 else
                 {
@@ -1094,7 +1106,7 @@ namespace Basis.BasisUI
                     desc.SetDescription(urlKey);
                     desc.ForceRebuild();
 
-                    _ = CachedMetaData.PreloadMetaDataForItem(item);
+                    _ = FillCardWhenLoaded(buttonPanel, item, urlKey, stack);
                 }
             }
 
@@ -1125,6 +1137,43 @@ namespace Basis.BasisUI
         /// behind the card's icon, like a pile of photos, using the older versions' thumbnails
         /// when they are cached.
         /// </summary>
+        private const int TabPreloadWaitMilliseconds = 1000;
+
+        private static void ApplyLoadedCard(PanelButton buttonPanel, CachedMetaData.CachedContent cachedMeta, string urlKey, List<BasisDataStoreItemKeys.ItemKey> stack)
+        {
+            ApplyMetaDataToButton(buttonPanel, cachedMeta, urlKey);
+            if (stack.Count <= 1) return;
+            var desc = buttonPanel.Descriptor;
+            desc.SetDescription(string.Format(BasisLocalization.Get("library.stack.versions"), stack.Count));
+            AddStackLayers(buttonPanel, stack);
+            AddStackCountBadge(buttonPanel, stack.Count);
+            desc.ForceRebuild();
+        }
+
+        private static void ApplyNotWorkingCard(PanelButton buttonPanel, BasisDataStoreItemKeys.ItemKey item)
+        {
+            var desc = buttonPanel.Descriptor;
+            desc.SetTitle(CachedMetaData.DisplayNameFor(item));
+            desc.SetDescription(BasisLocalization.Get("library.notWorking"));
+            desc.ForceRebuild();
+        }
+
+        private static async Task FillCardWhenLoaded(PanelButton buttonPanel, BasisDataStoreItemKeys.ItemKey item, string urlKey, List<BasisDataStoreItemKeys.ItemKey> stack)
+        {
+            try
+            {
+                await CachedMetaData.PreloadMetaDataForItem(item);
+            }
+            catch (Exception ex)
+            {
+                BasisDebug.LogError(ex);
+                return;
+            }
+            if (!PanelAlive || buttonPanel == null) return;
+            if (CachedMetaData.TryGetMeta(urlKey, out CachedMetaData.CachedContent meta) && meta != null) ApplyLoadedCard(buttonPanel, meta, urlKey, stack);
+            else if (CachedMetaData.IsNotWorking(urlKey)) ApplyNotWorkingCard(buttonPanel, item);
+        }
+
         private static void AddStackLayers(PanelButton buttonPanel, List<BasisDataStoreItemKeys.ItemKey> stack)
         {
             var desc = buttonPanel.Descriptor;
@@ -1542,6 +1591,14 @@ namespace Basis.BasisUI
                             // per-platform AssetBundle, so it loads anywhere and has no vendor logo.
                             panelImage.SetIcon(AddressableAssets.Sprites.PlatformGeneric);
                             break;
+
+                        default:
+                            string registeredIcon = UserListProvider.GetPlatformIconAddress(platform);
+                            if (!string.IsNullOrEmpty(registeredIcon))
+                            {
+                                panelImage.SetIcon(registeredIcon);
+                            }
+                            break;
                     }
                 }
             }
@@ -1688,7 +1745,6 @@ namespace Basis.BasisUI
             {
                 // Advanced Settings
                 PanelTabGroup advancedActionsPanel = PanelTabGroup.CreateNew(PanelTabGroup.TabGroupStyles.VerticalStackedNoBackground, existingItemDialog.Descriptor.ContentParent);
-                advancedActionsPanel.Descriptor.SetHeight(160);
 
                 // content sync mode dropdown determines whether the new item is flagged as networked or local, which affects filtering and how the item is loaded later
                 PanelDropdown contentSyncModeDropDown = PanelDropdown.CreateNew(PanelDropdown.DropdownStyles.Entry, advancedActionsPanel.TabButtonParent);
@@ -1776,15 +1832,12 @@ namespace Basis.BasisUI
                     saveToServerToggle.Descriptor.SetSize(new Vector2(700, 80));
                     saveToServerToggle.SetInteractable(desiredNetworkType == BundledContentHolder.NetworkType.Networked, BasisLocalization.Get("library.saveToServer.networkedOnly"));
                     saveToServerToggle.OnValueChanged = (val) => saveToServer = val;
-                    advancedActionsPanel.Descriptor.SetHeight(240);
                 }
 
                 // where a prop lands when spawned. Automatic defers to whatever the prop itself asks
                 // for, so this only needs touching to override the creator's choice.
                 if (item.Mode == BundledContentHolder.Mode.Prop)
                 {
-                    advancedActionsPanel.Descriptor.SetHeight(saveToServerToggle != null ? 320 : 240);
-
                     PanelDropdown placementDropDown = PanelDropdown.CreateNew(PanelDropdown.DropdownStyles.Entry, advancedActionsPanel.TabButtonParent);
                     placementDropDown.Descriptor.SetTitle(BasisLocalization.Get("library.placement"));
                     placementDropDown.Descriptor.SetDescription(GetPlacementDescription(item.PlacementOverride));
@@ -1805,6 +1858,10 @@ namespace Basis.BasisUI
                         await BasisDataStoreItemKeys.UpdatePlacementOverride(item, selectedPlacement);
                     };
                 }
+
+                int advancedRows = advancedActionsPanel.TabButtonParent.childCount;
+                float advancedSpacing = advancedActionsPanel.TabButtonParent.TryGetComponent(out VerticalLayoutGroup advancedLayout) ? advancedLayout.spacing : 16f;
+                advancedActionsPanel.Descriptor.SetHeight(advancedRows * 80 + Mathf.Max(0, advancedRows - 1) * advancedSpacing);
             }
 
             #endregion
@@ -2003,6 +2060,17 @@ namespace Basis.BasisUI
 
             loadPanelButton.Descriptor.SetWidth(340);
             loadPanelButton.Descriptor.SetHeight(60);
+            bool predownloadTooltipShown = false;
+            void ShowPredownloadTooltip(BasisNetworkPreloadManager.PredownloadStatus changed)
+            {
+                if (loadPanelButton == null || (changed != null && changed.Url != item.Url)) return;
+                bool known = BasisNetworkPreloadManager.TryGetPredownloadForUrl(item.Url, out BasisNetworkPreloadManager.PredownloadStatus current);
+                if (known || predownloadTooltipShown) loadPanelButton.Descriptor.SetTooltip(known ? BasisNetworkPreloadManager.DescribePredownload(current) : null);
+                predownloadTooltipShown = known;
+            }
+            ShowPredownloadTooltip(null);
+            BasisNetworkPreloadManager.OnPredownloadChanged += ShowPredownloadTooltip;
+            NotifyWhenClosed(existingItemDialog, () => BasisNetworkPreloadManager.OnPredownloadChanged -= ShowPredownloadTooltip);
             // on load of a item we do these actions
             loadPanelButton.OnClicked += async () =>
             {
@@ -2011,7 +2079,12 @@ namespace Basis.BasisUI
 
                 try
                 {
-                    if (item.Mode == BundledContentHolder.Mode.World && BasisRuntimeSpawnRegistry.CountWorldsAndProps() > 0)
+                    if (item.Mode == BundledContentHolder.Mode.World && desiredNetworkType == BundledContentHolder.NetworkType.Synchronized)
+                    {
+                        bool clearAtSwap = BasisRuntimeSpawnRegistry.CountWorldsAndProps() > 0 && await LibraryProviderDialogUnloadContent.PromptUserToUnloadExistingContent(panel);
+                        BasisNetworkPreloadManager.NextSynchronizedStrategy = clearAtSwap ? BasisPredownloadProtocol.StrategySynchronizedClearAll : BasisPredownloadProtocol.StrategySynchronizedKeepAll;
+                    }
+                    else if (item.Mode == BundledContentHolder.Mode.World && desiredNetworkType != BundledContentHolder.NetworkType.Predownload && BasisRuntimeSpawnRegistry.CountWorldsAndProps() > 0)
                     {
                         bool unloadExisting = await LibraryProviderDialogUnloadContent.PromptUserToUnloadExistingContent(panel);
                         if (unloadExisting)
@@ -2036,6 +2109,7 @@ namespace Basis.BasisUI
                     {
                         case BundledContentHolder.Mode.Avatar:
                         case BundledContentHolder.Mode.World:
+                        await Task.Yield();
                         await RefreshCurrentTab();
                         break;
                     }
@@ -2054,7 +2128,7 @@ namespace Basis.BasisUI
                 ? cachedMeta.CachedSprite
                 : await CachedMetaData.CreateSpriteFromMetaDataAsync(cachedMeta, urlKey);
             if (buttonPanel == null) return;
-            buttonPanel.SetIcon(iconSprite, false);
+            SetCardFace(buttonPanel, iconSprite);
         }
 
         #endregion
@@ -2067,8 +2141,7 @@ namespace Basis.BasisUI
             [BundledContentHolder.NetworkType.Networked] = BasisLocalization.Get("library.networkType.networked"),
             [BundledContentHolder.NetworkType.Predownload] = BasisLocalization.Get("library.networkType.predownload"),
             [BundledContentHolder.NetworkType.LoadOnBoot] = BasisLocalization.Get("library.networkType.loadOnBoot"),
-            // TODO: Re-enable once synchronized loading is fully working (late joiner + prop unload bugs)
-            // [BundledContentHolder.NetworkType.Synchronized] = "Everyone (Wait & Spawn Together)",
+            [BundledContentHolder.NetworkType.Synchronized] = BasisLocalization.Get("library.networkType.synchronized"),
         };
 
         /// <summary>
@@ -2159,6 +2232,7 @@ namespace Basis.BasisUI
             {
                 types.Add(BundledContentHolder.NetworkType.Networked);
                 types.Add(BundledContentHolder.NetworkType.Predownload);
+                types.Add(BundledContentHolder.NetworkType.Synchronized);
             }
             types.Add(BundledContentHolder.NetworkType.LoadOnBoot);
             return types;
@@ -2232,6 +2306,12 @@ namespace Basis.BasisUI
                 && BasisIOManagement.IsLocalBeeUrl(item.Url))
             {
                 BasisDebug.LogWarning($"Local content {item.Url} cannot be networked; loading it locally instead.");
+                networkType = BundledContentHolder.NetworkType.Local;
+            }
+
+            if (networkType != BundledContentHolder.NetworkType.Local && networkType != BundledContentHolder.NetworkType.LoadOnBoot && IsEmbeddedAddressable(item))
+            {
+                BasisDebug.LogWarning($"Built-in item {item.Url} is not a downloadable bundle and cannot be networked; loading it locally instead.");
                 networkType = BundledContentHolder.NetworkType.Local;
             }
 
@@ -2343,7 +2423,7 @@ namespace Basis.BasisUI
         private static async Task PersistServerProvidedItemOnLoad(BasisDataStoreItemKeys.ItemKey item)
         {
             if (item == null || item.EmbeddedSettings.IsEmbedded) return;
-            if (!BasisServerProvidedItems.IsServerProvided(item)) return;
+            if (!BasisServerProvidedItems.IsServerProvided(item) || BasisEncryptionWrapper.IsKeyRequest(item.Pass)) return;
 
             try
             {
@@ -2429,6 +2509,15 @@ namespace Basis.BasisUI
                     {
                         return k.SpawnedUtc;
                     }).ToList();
+                    break;
+
+                case LibraryDateSortMode.BuiltInFirst:
+                    collections = collections.OrderBy(k => k.SpawnMethod == BasisRuntimeSpawnRegistry.SpawnMethod.Embedded ? 0 : 1).ThenBy(TitleFromSpawnInstanceMetaData, StringComparer.InvariantCultureIgnoreCase).ToList();
+                    break;
+
+                case LibraryDateSortMode.ServerProvidedFirst:
+                    HashSet<string> serverUrls = new HashSet<string>(BasisServerProvidedItems.Items.Select(item => item.Url).Where(url => !string.IsNullOrEmpty(url)));
+                    collections = collections.OrderBy(k => k.Url != null && serverUrls.Contains(k.Url) ? 0 : 1).ThenBy(TitleFromSpawnInstanceMetaData, StringComparer.InvariantCultureIgnoreCase).ToList();
                     break;
             }
 
@@ -2547,6 +2636,8 @@ namespace Basis.BasisUI
             BuildFailedLoadsList(page);
 
             BuildPendingLoadsList(page);
+
+            BuildPredownloadsList(page);
 
             // rebuild the page items
             BuildItemsListForInstantiatedObjects(collections, page);
@@ -2826,6 +2917,148 @@ namespace Basis.BasisUI
                     }
 
                     await RefreshCurrentTab();
+                },
+            });
+        }
+
+        private static readonly Dictionary<string, PanelElementDescriptor> _predownloadRowInfo = new();
+        private static readonly Dictionary<string, string> _predownloadRowTitle = new();
+
+        private static bool ShowPredownloadRow(BasisNetworkPreloadManager.PredownloadStatus status) => BasisNetworkPreloadManager.IsInProgress(status);
+
+        private static void OnPredownloadChanged(BasisNetworkPreloadManager.PredownloadStatus status)
+        {
+            if (panel == null || panel.IsReleased || status == null)
+            {
+                return;
+            }
+            bool listed = _predownloadRowInfo.TryGetValue(status.LoadedNetID, out PanelElementDescriptor info);
+            bool show = ShowPredownloadRow(status);
+            if (listed && show && info != null && _predownloadRowTitle.TryGetValue(status.LoadedNetID, out string shownTitle) && !string.Equals(shownTitle, PredownloadTitle(status), StringComparison.Ordinal))
+            {
+                UpdateInstantiatedTab();
+                return;
+            }
+            if (listed && show)
+            {
+                if (info != null)
+                {
+                    info.SetDescription(PredownloadStatusText(status));
+                }
+                return;
+            }
+            if (!listed && !show)
+            {
+                return;
+            }
+            UpdateInstantiatedTab();
+        }
+
+        private static string PredownloadTitle(BasisNetworkPreloadManager.PredownloadStatus status)
+        {
+            if (!string.IsNullOrEmpty(status.Name))
+            {
+                return status.Name;
+            }
+            if (CachedMetaData.TryGetMeta(status.Url, out var meta) && !string.IsNullOrEmpty(meta.Name))
+            {
+                return meta.Name;
+            }
+            return status.Url;
+        }
+
+        private static string PredownloadStatusText(BasisNetworkPreloadManager.PredownloadStatus status)
+        {
+            int waiting = status.Left;
+            switch (status.Local)
+            {
+                case BasisNetworkPreloadManager.PredownloadLocalState.Ready:
+                    return BasisNetworkPreloadManager.DescribeWaiting(status, 3) ?? BasisLocalization.Get("library.instantiated.predownload.waiting", waiting, status.Total);
+                case BasisNetworkPreloadManager.PredownloadLocalState.Failed:
+                    return BasisLocalization.Get("library.instantiated.predownload.failedWaiting", waiting, status.Total);
+                default:
+                    int percent = Mathf.Clamp(Mathf.RoundToInt(status.LocalProgress), 0, 99);
+                    return status.HasCounts && status.Total > 0 ? BasisLocalization.Get("library.instantiated.predownload.downloadingCounts", percent, status.Ready, status.Total) : BasisLocalization.Get("library.instantiated.predownload.downloading", percent);
+            }
+        }
+
+        private static void BuildPredownloadsList(PanelTabPage tab)
+        {
+            _predownloadRowInfo.Clear();
+            _predownloadRowTitle.Clear();
+            RectTransform container = tab.Descriptor.ContentParent;
+            foreach (BasisNetworkPreloadManager.PredownloadStatus status in BasisNetworkPreloadManager.GetPredownloads())
+            {
+                if (!ShowPredownloadRow(status))
+                {
+                    continue;
+                }
+                string title = PredownloadTitle(status);
+                BasisRuntimeSpawnRegistry.SpawnMode mode = status.Mode == 1 ? BasisRuntimeSpawnRegistry.SpawnMode.Scene : BasisRuntimeSpawnRegistry.SpawnMode.GameObject;
+                if (!RowPassesFilters(mode, BasisRuntimeSpawnRegistry.SpawnMethod.Network, status.Creator, false, false, title))
+                {
+                    _predownloadRowInfo[status.LoadedNetID] = null;
+                    continue;
+                }
+                CreatePredownloadListEntry(status, mode, title, container);
+            }
+        }
+
+        private static void CreatePredownloadListEntry(BasisNetworkPreloadManager.PredownloadStatus status, BasisRuntimeSpawnRegistry.SpawnMode mode, string title, RectTransform parentTabGroup)
+        {
+            PanelTabGroup itemListPanel = PanelTabGroup.CreateNew(PanelTabGroup.TabGroupStyles.HorizontalStackedNoBackground, parentTabGroup);
+            if (itemListPanel.TabButtonParent.gameObject.TryGetComponent<UiStyleImage>(out UiStyleImage imageStyle))
+            {
+                imageStyle.SetStyle("Menu Element");
+            }
+            itemListPanel.Descriptor.SetWidth(1400);
+            itemListPanel.Descriptor.SetHeight(95);
+            PanelImage spawnModePanelImage = PanelImage.CreateNew(PanelImage.ImageStyles.SimpleSquare, itemListPanel.TabButtonParent);
+            spawnModePanelImage.SetSize(new Vector2(80, 80));
+            if (mode == BasisRuntimeSpawnRegistry.SpawnMode.Scene)
+            {
+                spawnModePanelImage.SetIcon(AddressableAssets.Sprites.World);
+                spawnModePanelImage.Descriptor.SetTooltip(BasisLocalization.Get("library.instantiated.icon.type.scene.tooltip"));
+            }
+            else
+            {
+                spawnModePanelImage.SetIcon(AddressableAssets.Sprites.Items);
+                spawnModePanelImage.Descriptor.SetTooltip(BasisLocalization.Get("library.instantiated.icon.type.gameObject.tooltip"));
+            }
+            PanelImage spawnMethodPanelImage = PanelImage.CreateNew(PanelImage.ImageStyles.SimpleSquare, itemListPanel.TabButtonParent);
+            spawnMethodPanelImage.SetSize(new Vector2(80, 80));
+            spawnMethodPanelImage.SetIcon(AddressableAssets.Sprites.Network);
+            spawnMethodPanelImage.Descriptor.SetTooltip(BasisLocalization.Get("library.instantiated.icon.method.network.tooltip"));
+            PanelImage loadingPanelImage = PanelImage.CreateNew(PanelImage.ImageStyles.SimpleSquare, itemListPanel.TabButtonParent);
+            loadingPanelImage.SetSize(new Vector2(80, 80));
+            loadingPanelImage.SetIcon(AddressableAssets.Sprites.HourGlass);
+            loadingPanelImage.Descriptor.SetTooltip(BasisLocalization.Get(status.Synchronized ? "library.syncSpawn" : "library.downloadForEveryone"));
+            PanelTextField itemTextInfo = PanelTextField.CreateNew(TextFieldStyles.Entry, itemListPanel.TabButtonParent);
+            itemTextInfo._inputField.gameObject.SetActive(false);
+            itemTextInfo.Descriptor.SetTitle(title);
+            itemTextInfo.Descriptor.SetDescription(PredownloadStatusText(status));
+            itemTextInfo.Descriptor.SetHeight(50);
+            itemTextInfo.Descriptor.SetWidth(400);
+            _predownloadRowInfo[status.LoadedNetID] = itemTextInfo.Descriptor;
+            _predownloadRowTitle[status.LoadedNetID] = title;
+            bool canCancel = BasisNetworkPreloadManager.CanCancel(status, IsProtected);
+            string netId = status.LoadedNetID;
+            BuildEntryActionButton(itemListPanel.TabButtonParent, new EntryActionButton
+            {
+                Style = ButtonStyles.CancelButton,
+                Icon = AddressableAssets.Sprites.Trash,
+                Tooltip = BasisLocalization.Get("library.instantiated.predownload.cancel.tooltip"),
+                Disabled = !canCancel,
+                DisabledReason = canCancel ? null : BasisLocalization.Get("library.instantiated.predownload.cancel.disabled"),
+                OnClick = async () =>
+                {
+                    bool result = await LibraryProviderDialogRemove.PromptUserForRemoval(panel, title, mode.ToString());
+                    if (!result)
+                    {
+                        return;
+                    }
+                    BasisDebug.Log($"CreatePredownloadListEntry() -> requested cancel of {status.Url} NetID = {netId}");
+                    BasisNetworkPreloadManager.RequestCancel(netId);
                 },
             });
         }

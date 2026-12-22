@@ -606,6 +606,73 @@ namespace UnityEditor.Rendering.Universal.Tools
             }
         }
 
+        // Moves each object it converts to another layer, which unlike the name of a prefab root is kept on import
+        class LayerAssetsConverter : NoQueriesAssetsConverter
+        {
+            public const int convertedLayer = 4;
+
+            protected override Status ConvertObject(UnityEngine.Object obj, StringBuilder message)
+            {
+                ((GameObject)obj).layer = convertedLayer;
+                EditorUtility.SetDirty(obj);
+                return Status.Success;
+            }
+        }
+
+        // Returns the id of the prefab without keeping a reference to it, so that it can be unloaded
+        static string CreatePrefabAsset(string path)
+        {
+            var go = new GameObject("Prefab");
+            var prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
+            UnityEngine.Object.DestroyImmediate(go);
+            return GlobalObjectId.GetGlobalObjectIdSlow(prefab).ToString();
+        }
+
+        // Opening a scene, to convert an object in it or after the conversion, unloads converted prefabs that are not saved
+        [TestCase(true, TestName = "{m}(Prefab converted first)")]
+        [TestCase(false, TestName = "{m}(Prefab converted last)")]
+        public void Convert_PrefabAndObjectInClosedScene_KeepsThePrefabConversion(bool prefabFirst)
+        {
+            const string prefabPath = "Assets/ConverterPrefabBeforeClosedSceneTest.prefab";
+            const string scenePath = "Assets/ConverterPrefabBeforeClosedSceneTest.unity";
+
+            try
+            {
+                var prefabGidString = CreatePrefabAsset(prefabPath);
+
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                var go = new GameObject("Cube");
+                Assert.IsTrue(EditorSceneManager.SaveScene(scene, scenePath));
+                var sceneObjectGidString = GlobalObjectId.GetGlobalObjectIdSlow(go).ToString();
+
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+                var converter = new LayerAssetsConverter();
+                var prefabItem = new RenderPipelineConverterAssetItem(prefabGidString);
+                var sceneObjectItem = AssetsConverter.CreateAssetItem(new SearchItem(sceneObjectGidString) { label = "/Cube" });
+
+                converter.BeforeConvert();
+                if (prefabFirst)
+                    Assert.AreEqual(Status.Success, converter.Convert(prefabItem, out _));
+                Assert.AreEqual(Status.Success, converter.Convert(sceneObjectItem, out _));
+                if (!prefabFirst)
+                    Assert.AreEqual(Status.Success, converter.Convert(prefabItem, out _));
+                converter.AfterConvert();
+
+                // Like returning to the scene the conversion started from
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+                Assert.AreEqual(LayerAssetsConverter.convertedLayer, AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath).layer,
+                    "Opening a scene during or after the conversion must not discard the conversion of a prefab.");
+            }
+            finally
+            {
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                AssetDatabase.DeleteAsset(prefabPath);
+                AssetDatabase.DeleteAsset(scenePath);
+            }
+        }
+
         [Test]
         public void ParametricToFreeformLightUpgraderCreateItem_ObjectInClosedScene_CreatesItemFromSearchResult()
         {
@@ -807,6 +874,34 @@ namespace UnityEditor.Rendering.Universal.Tools
         {
             var actualTypes = Converters.FilterConverters(containerName, filterList, filterModeIsInclusive);
             CollectionAssert.AreEquivalent(expectedTypes, actualTypes);
+        }
+
+        [Test]
+        public void FilterConverters_ReturnsConvertersSortedByElementInfoOrderThenByName()
+        {
+            var types = (IList<Type>)Converters.FilterConverters("BuiltInToURP", new List<string>(), false);
+
+            // Verify relative ordering based on ElementInfo.Order values:
+            // RenderSettings (int.MinValue) < Material (100) < AnimationClip (110) < PPv2 (int.MaxValue)
+            var renderSettingsIndex = types.IndexOf(typeof(BuiltInToURP3DRenderSettingsConverter));
+            var materialIndex = types.IndexOf(typeof(BuiltInToURP3DMaterialUpgrader));
+            var readonlyMaterialIndex = types.IndexOf(typeof(BuiltInToURP3DReadonlyMaterialConverter));
+            var animationClipIndex = types.IndexOf(typeof(AnimationClipConverter));
+            var ppv2Index = types.IndexOf(typeof(PPv2Converter));
+
+            Assert.That(renderSettingsIndex, Is.LessThan(materialIndex),
+                "RenderSettings (Order=int.MinValue) should come before Material (Order=100)");
+            Assert.That(renderSettingsIndex, Is.LessThan(readonlyMaterialIndex),
+                "RenderSettings (Order=int.MinValue) should come before ReadonlyMaterial (Order=100)");
+            Assert.That(materialIndex, Is.LessThan(animationClipIndex),
+                "Material (Order=100) should come before AnimationClip (Order=110)");
+            Assert.That(animationClipIndex, Is.LessThan(ppv2Index),
+                "AnimationClip (Order=110) should come before PPv2 (Order=int.MaxValue)");
+
+            // Verify name tiebreaker for converters with same Order value (100):
+            // "Material Reference Converter" < "Material Shader Converter"
+            Assert.That(readonlyMaterialIndex, Is.LessThan(materialIndex),
+                "ReadonlyMaterial (Name='Material Reference Converter') should come before Material (Name='Material Shader Converter') when Order is equal");
         }
 
         [Test]

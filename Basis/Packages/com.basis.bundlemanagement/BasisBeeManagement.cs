@@ -70,7 +70,7 @@ public static class BasisBeeManagement
     /// a failed re-download into silent loss of the user's saved item. Bypassing still refreshes —
     /// the re-download rewrites the entry — it just leaves the old payload for the LRU sweep.
     /// </param>
-    private static async Task<bool> CacheIsCurrentForRequestedVersionAsync(BasisTrackedBundleWrapper wrapper, BasisBEEExtensionMeta metaInfo, string beeLocation, bool evictStaleCache, CancellationToken cancellationToken)
+    internal static async Task<bool> CacheIsCurrentForRequestedVersionAsync(BasisTrackedBundleWrapper wrapper, BasisBEEExtensionMeta metaInfo, string beeLocation, bool evictStaleCache, CancellationToken cancellationToken)
     {
         string requestedVersionTag = wrapper?.LoadableBundle?.BasisRemoteBundleEncrypted?.RemoteVersionTag;
         if (BasisContentVersion.ShouldUseCache(metaInfo, requestedVersionTag, beeLocation))
@@ -161,13 +161,14 @@ public static class BasisBeeManagement
             report = new BasisProgressReport();
         }
         string key = BasisGenerateUniqueID.GenerateUniqueID();
+        BasisProgressReport load = report.BeginLoad(key);
         try
         {
-            await LoadBundleAndMeta(wrapper, report, key, cancellationToken, MaxDownloadSizeInBytes);
+            await LoadBundleAndMeta(wrapper, load, key, cancellationToken, MaxDownloadSizeInBytes);
         }
         finally
         {
-            report.ReportProgress(key, 100, "Bundle ready");
+            load.ReportProgress(key, 100, BasisLoadStage.Assets);
         }
     }
     private static async Task LoadBundleAndMeta(BasisTrackedBundleWrapper wrapper, BasisProgressReport report, string key, CancellationToken cancellationToken, long MaxDownloadSizeInBytes)
@@ -177,6 +178,12 @@ public static class BasisBeeManagement
         if (networkSourced && !BasisServerHostedBee.IsHostedUrl(beeLocation) && !Basis.Scripts.Common.BasisUrlSecurity.IsHttpUrlAllowed(beeLocation, out string locationError))
         {
             throw new Exception($"Refusing networked content location: {locationError}");
+        }
+        report.ReportProgress(key, 0, BasisLoadStage.Preparing);
+        if (await BasisVrmDocument.IsVrmLocationAsync(beeLocation, cancellationToken))
+        {
+            await BasisVrmAvatarLoader.LoadTemplate(wrapper, report, key, cancellationToken, MaxDownloadSizeInBytes);
+            return;
         }
         if (!networkSourced && BasisIOManagement.TryResolveLocalBeePath(beeLocation, out string localBeePath))
         {
@@ -200,11 +207,11 @@ public static class BasisBeeManagement
         }
 
         (BasisBundleGenerated, BasisBundleSection, string) output;
-        BasisProgressReport DownloadStage() => report.Stage(key, 0, 50);
-        BasisProgressReport BuildStage() => report.Stage(key, shouldUseOnDiskMeta && !didForceRedownload ? 5 : 50, 100);
+        BasisProgressReport DownloadStage() => report.Next(55, 45);
+        BasisProgressReport BuildStage() => report.Next(100, 0);
         if (shouldUseOnDiskMeta)
         {
-            output = await BasisBundleManagement.LocalLoadBundleConnector(wrapper, MetaInfo.StoredLocal, report.Stage(key, 0, 5), cancellationToken);
+            output = await BasisBundleManagement.LocalLoadBundleConnector(wrapper, MetaInfo.StoredLocal, report.Next(4, 96), cancellationToken);
         }
         else
         {
@@ -218,7 +225,7 @@ public static class BasisBeeManagement
             {
                 try
                 {
-                    var (connector, connectorError) = await BasisBundleManagement.DownloadConnectorFile(wrapper, new BasisProgressReport(), cancellationToken, MaxDownloadSizeInBytes);
+                    var (connector, connectorError) = await BasisBundleManagement.DownloadConnectorFile(wrapper, report.Next(3, 97), cancellationToken, MaxDownloadSizeInBytes);
                     if (connector == null)
                     {
                         BasisDebug.Log($"Connector prefetch unavailable ({connectorError}) — continuing with the full download.", BasisDebug.LogTag.Event);
@@ -336,13 +343,58 @@ public static class BasisBeeManagement
             throw;
         }
     }
+    public static async Task<string> DownloadToCache(BasisTrackedBundleWrapper wrapper, BasisProgressReport report, CancellationToken cancellationToken, long MaxDownloadSizeInBytes = 4L * 1024 * 1024 * 1024)
+    {
+        string beeLocation = wrapper.LoadableBundle.BasisRemoteBundleEncrypted.RemoteBeeFileLocation;
+        if (wrapper.LoadableBundle.BasisRemoteBundleEncrypted.IsNetworkSourced && !BasisServerHostedBee.IsHostedUrl(beeLocation) && !Basis.Scripts.Common.BasisUrlSecurity.IsHttpUrlAllowed(beeLocation, out string locationError))
+        {
+            return $"Refusing networked content location: {locationError}";
+        }
+        var (isMetaOnDisc, metaInfo) = await BasisLoadHandler.IsMetaDataOnDiscAsync(beeLocation);
+        bool useDisc = isMetaOnDisc;
+        if (useDisc && !HasCompatibleDownloadedPlatform(metaInfo) && !string.IsNullOrEmpty(metaInfo.DownloadedPlatform))
+        {
+            useDisc = false;
+        }
+        if (useDisc && !await CacheIsCurrentForRequestedVersionAsync(wrapper, metaInfo, beeLocation, evictStaleCache: false, cancellationToken))
+        {
+            useDisc = false;
+        }
+        BasisBundleGenerated generated = null;
+        string error = string.Empty;
+        bool hasPayload = false, downloaded = false;
+        BasisProgressReport load = report?.BeginLoad(BasisGenerateUniqueID.GenerateUniqueID());
+        if (useDisc)
+        {
+            var verified = await BasisBundleManagement.LocalVerifyBundleConnector(wrapper, metaInfo.StoredLocal, load?.Next(5, 95), cancellationToken);
+            generated = verified.Generated;
+            hasPayload = verified.SectionLength > 0;
+            error = verified.ErrorMessage;
+        }
+        if (generated == null || !hasPayload)
+        {
+            var output = await BasisBundleManagement.DownloadLoadBundleConnector(wrapper, load?.Next(100, 0), cancellationToken, MaxDownloadSizeInBytes);
+            generated = output.Generated;
+            hasPayload = output.Section.HasPayload;
+            error = output.ErrorMessage;
+            downloaded = true;
+        }
+        load?.Flush();
+        if (cancellationToken.IsCancellationRequested) throw new OperationCanceledException(cancellationToken);
+        if (generated == null || !hasPayload || !string.IsNullOrEmpty(error))
+        {
+            return string.IsNullOrEmpty(error) ? "The download came back empty." : error;
+        }
+        await SaveMetaIfNeeded(wrapper, useDisc, downloaded, generated.Platform);
+        return string.Empty;
+    }
     /// <summary>
     /// Loads a BEE that lives on the local filesystem (no download, no on-disc cache copy).
     /// Reads connector + platform section directly and generates the asset bundle.
     /// </summary>
     private static async Task HandleLocalBeeBundle(BasisTrackedBundleWrapper wrapper, string localBeePath, BasisProgressReport report, string key, CancellationToken cancellationToken)
     {
-        var output = await BasisBundleManagement.LocalDirectLoadBundleConnector(wrapper, localBeePath, report.Stage(key, 0, 5), cancellationToken);
+        var output = await BasisBundleManagement.LocalDirectLoadBundleConnector(wrapper, localBeePath, report.Next(15, 85), cancellationToken);
 
         if (output.Item1 == null || !string.IsNullOrEmpty(output.Item3))
         {
@@ -357,7 +409,7 @@ public static class BasisBeeManagement
         // Generic (glTF) fallback section from a local bee — same template path as remote.
         if (BasisBundleConnector.IsGltfMode(output.Item1))
         {
-            bool gltfLoaded = await BasisGltfAvatarLoader.LoadTemplate(wrapper, output.Item1, output.Item2, report.Stage(key, 5, 100));
+            bool gltfLoaded = await BasisGltfAvatarLoader.LoadTemplate(wrapper, output.Item1, output.Item2, report.Next(100, 0));
             if (!gltfLoaded)
             {
                 throw new Exception($"Generic (glTF) avatar template creation failed for local bee file {localBeePath}.");
@@ -378,7 +430,7 @@ public static class BasisBeeManagement
             return;
         }
 
-        AssetBundleCreateRequest bundleRequest = await BasisEncryptionToData.GenerateBundleFromFile(wrapper.LoadableBundle.UnlockPassword, BasisEncryptionToData.AssetBundlePart(output.Item1, output.Item2), output.Item1.AssetBundleCRC, report.Stage(key, 5, 100), version => wrapper.BuiltWithUnityVersion = version);
+        AssetBundleCreateRequest bundleRequest = await BasisEncryptionToData.GenerateBundleFromFile(wrapper.LoadableBundle.UnlockPassword, BasisEncryptionToData.AssetBundlePart(output.Item1, output.Item2), output.Item1.AssetBundleCRC, report.Next(100, 0), version => wrapper.BuiltWithUnityVersion = version);
         if (bundleRequest == null || bundleRequest.assetBundle == null)
         {
             throw new Exception(LoadedByOtherSource(assetToLoadName) ? $"AssetBundle creation failed for local bee file {localBeePath}: the same bundle is already loaded from another source." : $"AssetBundle creation failed for local bee file {localBeePath}.");
@@ -516,6 +568,12 @@ public static class BasisBeeManagement
         if (networkSourced && !BasisServerHostedBee.IsHostedUrl(beeLocation) && !Basis.Scripts.Common.BasisUrlSecurity.IsHttpUrlAllowed(beeLocation, out string locationError))
         {
             return BasisMetaLoadResult.Corrupt($"Refusing networked content location: {locationError}");
+        }
+        if (await BasisVrmDocument.IsVrmLocationAsync(beeLocation, cancellationToken))
+        {
+            string vrmError = await BasisVrmAvatarLoader.LoadMetaOnly(wrapper, cancellationToken);
+            if (vrmError == null) return BasisMetaLoadResult.Success;
+            return BasisMetaLoadResult.LooksLikeTransientError(vrmError) ? BasisMetaLoadResult.Transient(vrmError) : BasisMetaLoadResult.Corrupt(vrmError);
         }
         if (!networkSourced && BasisIOManagement.TryResolveLocalBeePath(beeLocation, out string localBeePath))
         {

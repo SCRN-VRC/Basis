@@ -30,6 +30,26 @@ namespace Cilbox
 			"Basis.Shims.BasisLockShim",
 			"Basis.Shims.BasisPlayerLock",
 			"Basis.Shims.BasisLockResult",
+			"Basis.Shims.BasisHandBlockShim",
+			"Basis.Shims.BasisHandBlock",
+			"Basis.Shims.BasisEyeTrackingShim", // Only reads the gaze of the player wearing the avatar.
+			"Basis.Shims.BasisEyeGazeSource",
+			"Basis.Shims.BasisSettingRequestShim",
+			"Basis.Shims.BasisSettingRequestResult",
+			"Basis.Shims.BasisSettingFavouritesShim",
+			"Basis.Shims.BasisKeyboardShim", // Only opens for the player wearing the avatar.
+			"Basis.Shims.BasisKeyboardContent",
+			// Input reads only reach the player wearing the avatar; remote copies read nothing.
+			// The desktop and controller shims stay world only; BasisLocalInputShim is the gated door.
+			"Basis.Shims.BasisInputShim",
+			"Basis.Shims.BasisInputRequest",
+			"Basis.Shims.BasisInputMouseAxis",
+			"Basis.Shims.BasisInputGamepadControl",
+			"Basis.Shims.BasisInputControllerAxis",
+			"Basis.Shims.BasisLocalInputShim",
+			"Basis.Shims.BasisControllerHand",
+			"Basis.Shims.BasisControllerButton",
+			"UnityEngine.InputSystem.Key",
 			// Bulk transform / blendshape get-set-copy. The prop and scene boxes pick these up
 			// from their blanket "Basis.Shims.*"; the avatar box enumerates, so they need naming.
 			// They grant no authority a script does not already have on a Transform or a
@@ -39,8 +59,11 @@ namespace Cilbox
 			"Basis.Shims.BasisTransformBatchShim",
 			"Basis.Shims.BasisVectorArrayShim",
 			"Basis.Shims.BasisSphereCastShim",
+			"Basis.Shims.BasisRendererRayShim",
+			"Basis.Shims.BasisRendererRayGpuShim",
 			"Basis.Shims.BasisBinaryShim",
 			"Basis.Shims.BasisCompressionShim",
+			"Basis.Shims.BasisHashShim",
 			"Basis.Shims.BasisSaveShim",
 			"Basis.Shims.BasisServerStorageShim",
 			"Basis.Shims.BasisServerStorageResult",
@@ -48,6 +71,7 @@ namespace Cilbox
 			"Basis.Shims.BasisHapticHand",
 			"Basis.Shims.BasisPoseOverrideShim", // Only poses the player wearing the avatar.
 			"Basis.Shims.BasisRemotePoseShim", // Only poses the remote player wearing the avatar, on this client.
+			"Basis.Shims.BasisLocalPoseShim", // Only reads the local player when the avatar is worn locally.
 			"Basis.Shims.BasisSharedRandomShim",
 			"Basis.Shims.BasisComputeShim",
 			"Basis.Shims.BasisAudioRoutingShim", // Only routes the avatar's own sources, to the Avatars group.
@@ -61,6 +85,15 @@ namespace Cilbox
 			"Basis.Shims.BasisScriptMessage",
 			"Basis.Shims.BasisScriptReference",
 			"Basis.Shims.BasisSharedTransform",
+			"Basis.Shims.BasisSharedTexture",
+			"Basis.Shims.BasisJson",
+			"Basis.Shims.BasisJsonNode",
+			"Basis.Shims.BasisUIExtensions",
+			"Basis.Shims.BasisIKShim",
+			"Basis.Shims.BasisIKBatch",
+			"Basis.Shims.BasisIKLimb",
+			"Basis.Shims.BasisIKArm",
+			"Basis.Shims.BasisIKChain",
 		};
 
 		static readonly HashSet<string> extraWhiteListFields = new HashSet<string>(){

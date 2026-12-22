@@ -187,11 +187,14 @@ public struct JiggleRigData {
             Array.Resize(ref jiggleColliders, 32);
         }
     }
+    private static readonly List<JiggleTransformCachedData> cacheBuildScratch = new();
+
     public void BuildNormalizedDistanceFromRootList() {
         if (!rootBone) {
             return;
         }
-        var data = new List<JiggleTransformCachedData>();
+        var data = cacheBuildScratch;
+        data.Clear();
         float maxLength = 0f;
         VisitAndSetCacheData(data, rootBone, rootBone.position, 0f, ref maxLength);
         var totalLength = Mathf.Max(maxLength, 0.001f);
@@ -289,6 +292,18 @@ public struct JiggleRigData {
         }
         return true;
     }
+    /// <summary>
+    /// Cache lookup that reports a miss instead of throwing. A transform parented onto the chain at
+    /// runtime (a prop clipped to a bone) is not in the cache until a bone dies and forces a rebuild.
+    /// </summary>
+    public bool TryGetCache(Transform t, out JiggleTransformCachedData cachedData) {
+        if (transformToCachedDataMap == null || ReferenceEquals(t, null)) {
+            cachedData = default;
+            return false;
+        }
+        return transformToCachedDataMap.TryGetValue(t, out cachedData);
+    }
+
     public JiggleTransformCachedData GetCache(Transform t) {
 #if UNITY_EDITOR
         if (transformToCachedDataMap == null) {
@@ -317,8 +332,10 @@ public struct JiggleRigData {
         var boneCount = bones.Length;
         for (int i = 0; i < boneCount; i++) {
             var bone = bones[i];
-            var cache = GetCache(bone);
-            var parameter = GetJiggleBoneParameter(cache.normalizedDistanceFromRoot);
+            // The point count has to stay matched, so a bone the cache no longer knows (destroyed, or
+            // rebuilt out from under this tree) still gets a parameter, taken at the chain tip.
+            var distance = TryGetCache(bone, out var cache) ? cache.normalizedDistanceFromRoot : 1f;
+            var parameter = GetJiggleBoneParameter(distance);
             // Mirror the pinned override CreateJiggleTree's Visit assigns, otherwise every
             // animated-parameter push unpins an excluded root and the whole chain sways.
             // Slot 0 is exempt: it is the back projected virtual root, which only borrows the root
@@ -372,16 +389,14 @@ public struct JiggleRigData {
         
         if (!rootBone) return;
         Gizmos.color = new Color(0.9607844f, 0.9607844f, 0.9607844f, 1f);
-        var jiggleTree = JigglePhysics.CreateJiggleTree(this, null);
-        var points = jiggleTree.points;
-        var parameters = jiggleTree.parameters;
-        var pointCount = points.Length;
+        JigglePhysics.BuildPreview(this, out var bones, out var points, out var parameters);
+        var pointCount = points.Count;
         var cam = Camera.current;
         for (var index = 0; index < pointCount; index++) {
             var simulatedPoint = points[index];
             if (simulatedPoint.parentIndex == -1) continue;
             if (!points[simulatedPoint.parentIndex].hasTransform) continue;
-            DrawBone(points[simulatedPoint.parentIndex].position, simulatedPoint.position, jiggleTree.bones[index].lossyScale, parameters[simulatedPoint.parentIndex], cam);
+            DrawBone(points[simulatedPoint.parentIndex].position, simulatedPoint.position, bones[index].lossyScale, parameters[simulatedPoint.parentIndex], cam);
         }
     }
     

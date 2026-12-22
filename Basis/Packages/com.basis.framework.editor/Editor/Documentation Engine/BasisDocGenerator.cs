@@ -17,6 +17,7 @@ public static class BasisDocGenerator
     {
         "com.basis.authoredmotion",
         "com.basis.bundlemanagement",
+        "com.basis.capture",
         "com.basis.common",
         "com.basis.constraints",
         "com.basis.developer.exceptions",
@@ -50,7 +51,7 @@ public static class BasisDocGenerator
         var packagesRoot = Path.Combine(projectRoot, "Packages");
 
         var roots = PackageIdsToScan
-            .Select(id => Path.Combine(packagesRoot, id))
+            .Select(id => ResolvePackageRoot(packagesRoot, id))
             .Where(Directory.Exists)
             .ToList();
 
@@ -771,6 +772,16 @@ public static class BasisDocGenerator
     }
 
     // ---------- helpers ----------
+
+    private static string ResolvePackageRoot(string packagesRoot, string id)
+    {
+        var info = UnityEditor.PackageManager.PackageInfo.FindForPackageName(id);
+        if (info != null && !string.IsNullOrEmpty(info.resolvedPath))
+        {
+            return info.resolvedPath;
+        }
+        return Path.Combine(packagesRoot, id);
+    }
 
     private static string GetProjectRoot()
     {

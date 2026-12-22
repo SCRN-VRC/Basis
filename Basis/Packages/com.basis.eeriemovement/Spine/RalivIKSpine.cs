@@ -52,11 +52,23 @@ public class RalivIKSpine
         public float hipPositionFollow; // How much the solve may move the hips away from their target position (0 = pinned, 1 = free)
         public float hipRotationFollow; // How much the solve may tilt the hips away from their target rotation (0 = pinned, 1 = free)
         public float headFollow; // How much the bones between hips and head take on the head's rotated rest shape
+        public bool evenCurve;
+        public float neckLook;
         public FixedList512Bytes<Vector3> targetSpinePositions;
         public FixedList512Bytes<Vector3> hipTargetAlignedSpinePositions;
         public FixedList512Bytes<Vector3> headTargetAlignedSpinePositions;
     }
     public const int iterations = 10;
+    public const int curveIterations = 6;
+    public const float curveNeckLook = 0.35f;
+    public const float curveNeckTwist = 0.5f;
+    public const float curveMaxStep = 90f;
+    public const float curveTolerance = 0.01f;
+    public const float curveLowerBias = 0.4f;
+    public const float chestMaxOffset = 0.2f;
+    public const float chestHorizontalWeight = 0.8f;
+    public const float chestBendFadeStart = 20f;
+    public const float chestBendFadeEnd = 60f;
     public static void SolveSpine(ref SpineData spineData)
     {
 
@@ -77,97 +89,33 @@ public class RalivIKSpine
         Quaternion hipRotationOffset = spineData.hipTargetRotation * Quaternion.Inverse(spineData.restRotations[0]);
         Quaternion headRotationOffset = spineData.headTargetRotation * Quaternion.Inverse(spineData.restRotations[^1]);
 
-        for (int index = 0; index < spineData.headTargetAlignedSpinePositions.Length; index++)
+        if (spineData.evenCurve)
         {
-            if (index == spineData.headTargetAlignedSpinePositions.Length - 1)
+            BuildEvenCurve(ref spineData, hipRotationOffset, headRotationOffset);
+            if (spineData.chestHintWeight > 0f)
             {
-                spineData.headTargetAlignedSpinePositions[index] = spineData.headTargetPosition;
-                continue;
+                LimitChestTargetToCurve(ref spineData, hipRotationOffset);
             }
-            var headSpacePosition = spineData.restPositions[index] - spineData.restPositions[^1];
-            headSpacePosition = Quaternion.Inverse(spineData.restRotations[^1]) * headSpacePosition;
-            spineData.headTargetAlignedSpinePositions[index] = spineData.headTargetRotation * headSpacePosition + spineData.headTargetPosition;
+        }
+        else
+        {
+            BuildBlendedTargets(ref spineData);
         }
 
-        for (int index = 0; index < spineData.hipTargetAlignedSpinePositions.Length; index++)
+        if (spineData.evenCurve && spineData.chestHintWeight <= 0f)
         {
-            if (index == 0)
+            spineData.positions = spineData.targetSpinePositions;
+            for (var index = 0; index < spineData.positions.Length - 1; index++)
             {
-                spineData.hipTargetAlignedSpinePositions[index] = spineData.hipTargetPosition;
-                continue;
+                spineData.rotations[index] = spineData.rotations[index] * spineData.restRotations[index];
             }
-            var hipSpacePosition = spineData.restPositions[index] - spineData.restPositions[0];
-            hipSpacePosition = Quaternion.Inverse(spineData.restRotations[0]) * hipSpacePosition;
-            spineData.hipTargetAlignedSpinePositions[index] = spineData.hipTargetRotation * hipSpacePosition + spineData.hipTargetPosition;
-            //  Debug.DrawLine(hipTargetAlignedSpinePositions[index - 1], hipTargetAlignedSpinePositions[index], Color.white);
-            // Debug.DrawLine(headTargetAlignedSpinePositions[index - 1], headTargetAlignedSpinePositions[index], Color.cyan);
         }
-
-
-        for (int index = 0; index < spineData.targetSpinePositions.Length; index++)
+        else
         {
-            float follow = index > 0 && index < spineData.targetSpinePositions.Length - 1 ? spineData.headFollow : 1f;
-            spineData.targetSpinePositions[index] = Vector3.Lerp(spineData.hipTargetAlignedSpinePositions[index], spineData.headTargetAlignedSpinePositions[index], spineData.t[index] * follow);
-        }
-
-        // SOFT FABRIK
-        for (int iteration = 0; iteration < iterations; iteration++)
-        {
-            var lengthConstraint = (float)iteration / iterations;
-            var curveConstraint = 1f - lengthConstraint;
-            for (int index = 0; index < spineData.positions.Length; index++)
-            {
-                spineData.positions[index] = Vector3.Lerp(spineData.positions[index], spineData.targetSpinePositions[index], curveConstraint);
-            }
-            var spineOffset = spineData.chestTargetPosition - spineData.positions[2];
-            spineOffset *= spineData.chestHintWeight * curveConstraint;
-            spineData.positions[2] += spineOffset;
-            spineData.positions[3] += spineOffset * 0.5f;
-            for (int index = spineData.positions.Length - 2; index >= 0; index--)
-            {
-                var targetIndex = index + 1;
-                var targetOffset = spineData.positions[index] - spineData.positions[targetIndex];
-                var boneLength = Vector3.Magnitude(spineData.restPositions[targetIndex] - spineData.restPositions[index]);
-                targetOffset = targetOffset.normalized * boneLength;
-                var targetPosition = spineData.positions[targetIndex] + targetOffset;
-                var pull = index == 0 ? lengthConstraint * spineData.hipPositionFollow : lengthConstraint;
-                spineData.positions[index] = Vector3.Lerp(spineData.positions[index], targetPosition, pull);
-            }
-            for (int index = 1; index < spineData.positions.Length; index++)
-            {
-                var targetIndex = index - 1;
-                var targetOffset = spineData.positions[index] - spineData.positions[targetIndex];
-                var boneLength = Vector3.Magnitude(spineData.restPositions[targetIndex] - spineData.restPositions[index]);
-                targetOffset = targetOffset.normalized * boneLength;
-                var targetPosition = spineData.positions[targetIndex] + targetOffset;
-                spineData.positions[index] = Vector3.Lerp(spineData.positions[index], targetPosition, lengthConstraint);
-            }
-            // Project head onto target hip to head line to reduce lateral motion artifacts
-            //var hipToHead = spineData.positions[^1] - spineData.positions[0];
-            //var targetHipToHead = spineData.headTargetPosition - spineData.hipTargetPosition;
-            //var projectedHipToHead = Vector3.Project(hipToHead, targetHipToHead);
-            //spineData.positions[^1] = spineData.positions[0] + projectedHipToHead;
-        }
-
-        // for (int index = 0; index < spineData.positions.Length - 1; index++) {
-        //  Debug.DrawLine(spineData.positions[index], spineData.positions[index + 1], Color.green);
-        // }
-
-        for (var index = 0; index < spineData.positions.Length - 1; index++)
-        {
-            var preRotation = Quaternion.Slerp(hipRotationOffset, headRotationOffset, spineData.t[index]);
-            var restParentOffset = spineData.restPositions[index + 1] - spineData.restPositions[index];
-            restParentOffset = preRotation * restParentOffset;
-            var parentOffset = spineData.positions[index + 1] - spineData.positions[index];
-            var fromTo = SafeFromToRotation(restParentOffset, parentOffset);
-            spineData.rotations[index] = fromTo * preRotation * spineData.restRotations[index];
+            SolveSoftFabrik(ref spineData);
+            RebuildRotations(ref spineData, hipRotationOffset, headRotationOffset);
         }
         spineData.rotations[^1] = spineData.headTargetRotation;
-        // The rebuilt hip rotation tilts the hips toward wherever the spine bone landed - keep the target rotation instead.
-        if (spineData.hipRotationFollow < 1f)
-        {
-            spineData.rotations[0] = Quaternion.Slerp(spineData.hipTargetRotation, spineData.rotations[0], spineData.hipRotationFollow);
-        }
 
         var chestRotate = 0f;
         if (spineData.chestHintWeight > 0f)
@@ -177,9 +125,6 @@ public class RalivIKSpine
             var worldSpaceChestDownBoneVector = spineData.positions[3] - spineData.positions[2];
             worldSpaceChestTargetForwardVector = Vector3.ProjectOnPlane(worldSpaceChestTargetForwardVector, worldSpaceChestDownBoneVector.normalized);
             worldSpaceChestForwardVector = Vector3.ProjectOnPlane(worldSpaceChestForwardVector, worldSpaceChestDownBoneVector.normalized);
-            // Debug.DrawLine(spineData.chestTargetPosition,
-            // spineData.chestTargetPosition + worldSpaceChestTargetForwardVector, Color.red);
-            //   Debug.DrawLine(spineData.positions[2], spineData.positions[2] + worldSpaceChestForwardVector, Color.blue);
             var chestFromTo = SafeFromToRotation(worldSpaceChestForwardVector.normalized, worldSpaceChestTargetForwardVector.normalized);
             chestFromTo.ToAngleAxis(out var chestFromToAngle, out var chestFromToAxis);
             if (Vector3.Dot(chestFromToAxis.normalized, worldSpaceChestDownBoneVector.normalized) < 0f)
@@ -204,24 +149,21 @@ public class RalivIKSpine
         {
             for (var index = 0; index < spineData.positions.Length - 1; index++)
             {
-                if (index < spineData.positions.Length - 1)
+                var w = 0f;
+                if (index == 1)
                 {
-                    var w = 0f;
-                    if (index == 1)
-                    {
-                        w = spineData.chestHintWeight * 0.5f;
-                    }
-                    if (index == 2)
-                    {
-                        w = spineData.chestHintWeight * 1f;
-                    }
-                    if (index == 3)
-                    {
-                        w = spineData.chestHintWeight * 0.5f;
-                    }
-                    var downBone = spineData.positions[index + 1] - spineData.positions[index];
-                    spineData.rotations[index] = Quaternion.AngleAxis(chestRotate * w, downBone.normalized) * spineData.rotations[index];
+                    w = spineData.chestHintWeight * 0.5f;
                 }
+                if (index == 2)
+                {
+                    w = spineData.chestHintWeight * 1f;
+                }
+                if (index == 3)
+                {
+                    w = spineData.chestHintWeight * 0.5f;
+                }
+                var downBone = spineData.positions[index + 1] - spineData.positions[index];
+                spineData.rotations[index] = Quaternion.AngleAxis(chestRotate * w, downBone.normalized) * spineData.rotations[index];
             }
         }
 
@@ -229,6 +171,178 @@ public class RalivIKSpine
         for (var index = 0; index < spineData.positions.Length; index++)
         {
             spineData.positions[index] += index == 0 ? headPinCorrection * spineData.hipPositionFollow : headPinCorrection;
+        }
+
+        static void BuildBlendedTargets(ref SpineData spineData)
+        {
+            for (int index = 0; index < spineData.headTargetAlignedSpinePositions.Length; index++)
+            {
+                if (index == spineData.headTargetAlignedSpinePositions.Length - 1)
+                {
+                    spineData.headTargetAlignedSpinePositions[index] = spineData.headTargetPosition;
+                    continue;
+                }
+                var headSpacePosition = spineData.restPositions[index] - spineData.restPositions[^1];
+                headSpacePosition = Quaternion.Inverse(spineData.restRotations[^1]) * headSpacePosition;
+                spineData.headTargetAlignedSpinePositions[index] = spineData.headTargetRotation * headSpacePosition + spineData.headTargetPosition;
+            }
+
+            for (int index = 0; index < spineData.hipTargetAlignedSpinePositions.Length; index++)
+            {
+                if (index == 0)
+                {
+                    spineData.hipTargetAlignedSpinePositions[index] = spineData.hipTargetPosition;
+                    continue;
+                }
+                var hipSpacePosition = spineData.restPositions[index] - spineData.restPositions[0];
+                hipSpacePosition = Quaternion.Inverse(spineData.restRotations[0]) * hipSpacePosition;
+                spineData.hipTargetAlignedSpinePositions[index] = spineData.hipTargetRotation * hipSpacePosition + spineData.hipTargetPosition;
+            }
+
+
+            for (int index = 0; index < spineData.targetSpinePositions.Length; index++)
+            {
+                float follow = index > 0 && index < spineData.targetSpinePositions.Length - 1 ? spineData.headFollow : 1f;
+                spineData.targetSpinePositions[index] = Vector3.Lerp(spineData.hipTargetAlignedSpinePositions[index], spineData.headTargetAlignedSpinePositions[index], spineData.t[index] * follow);
+            }
+        }
+
+        static void SolveSoftFabrik(ref SpineData spineData)
+        {
+            for (int iteration = 0; iteration < iterations; iteration++)
+            {
+                var lengthConstraint = (float)iteration / iterations;
+                var curveConstraint = 1f - lengthConstraint;
+                for (int index = 0; index < spineData.positions.Length; index++)
+                {
+                    spineData.positions[index] = Vector3.Lerp(spineData.positions[index], spineData.targetSpinePositions[index], curveConstraint);
+                }
+                var spineOffset = spineData.chestTargetPosition - spineData.positions[2];
+                spineOffset *= spineData.chestHintWeight * curveConstraint;
+                spineData.positions[2] += spineOffset;
+                spineData.positions[3] += spineOffset * 0.5f;
+                for (int index = spineData.positions.Length - 2; index >= 0; index--)
+                {
+                    var targetIndex = index + 1;
+                    var targetOffset = spineData.positions[index] - spineData.positions[targetIndex];
+                    var boneLength = Vector3.Magnitude(spineData.restPositions[targetIndex] - spineData.restPositions[index]);
+                    targetOffset = targetOffset.normalized * boneLength;
+                    var targetPosition = spineData.positions[targetIndex] + targetOffset;
+                    var pull = index == 0 ? lengthConstraint * spineData.hipPositionFollow : lengthConstraint;
+                    spineData.positions[index] = Vector3.Lerp(spineData.positions[index], targetPosition, pull);
+                }
+                for (int index = 1; index < spineData.positions.Length; index++)
+                {
+                    var targetIndex = index - 1;
+                    var targetOffset = spineData.positions[index] - spineData.positions[targetIndex];
+                    var boneLength = Vector3.Magnitude(spineData.restPositions[targetIndex] - spineData.restPositions[index]);
+                    targetOffset = targetOffset.normalized * boneLength;
+                    var targetPosition = spineData.positions[targetIndex] + targetOffset;
+                    spineData.positions[index] = Vector3.Lerp(spineData.positions[index], targetPosition, lengthConstraint);
+                }
+            }
+        }
+
+        static void RebuildRotations(ref SpineData spineData, Quaternion hipRotationOffset, Quaternion headRotationOffset)
+        {
+            for (var index = 0; index < spineData.positions.Length - 1; index++)
+            {
+                var preRotation = spineData.evenCurve ? spineData.rotations[index] : Quaternion.Slerp(hipRotationOffset, headRotationOffset, spineData.t[index]);
+                var restParentOffset = spineData.restPositions[index + 1] - spineData.restPositions[index];
+                restParentOffset = preRotation * restParentOffset;
+                var parentOffset = spineData.positions[index + 1] - spineData.positions[index];
+                var fromTo = SafeFromToRotation(restParentOffset, parentOffset);
+                spineData.rotations[index] = fromTo * preRotation * spineData.restRotations[index];
+            }
+            // The rebuilt hip rotation tilts the hips toward wherever the spine bone landed - keep the target rotation instead.
+            if (spineData.hipRotationFollow < 1f)
+            {
+                spineData.rotations[0] = Quaternion.Slerp(spineData.hipTargetRotation, spineData.rotations[0], spineData.hipRotationFollow);
+            }
+        }
+
+        static void BuildEvenCurve(ref SpineData spineData, Quaternion hipRotationOffset, Quaternion headRotationOffset)
+        {
+            int last = spineData.restPositions.Length - 1;
+            int segments = last - 1;
+            float reach = 0f, weightedReach = 0f;
+            for (int index = 0; index < last; index++)
+            {
+                spineData.rotations[index] = hipRotationOffset;
+                float length = index > 0 ? Vector3.Magnitude(spineData.restPositions[index + 1] - spineData.restPositions[index]) : 0f;
+                reach += length;
+                weightedReach += length * BendWeight(index, segments);
+            }
+
+            if (weightedReach > BasisEerieMovement.epsilon)
+            {
+                Vector3 toHead = spineData.headTargetPosition - spineData.hipTargetPosition - CurveSegment(ref spineData, 0);
+                float share = Mathf.Clamp01((toHead.magnitude / reach - 0.1f) * 5f) * reach / weightedReach;
+                BendCurveToHead(ref spineData, toHead, share);
+
+                Quaternion remaining = headRotationOffset * Quaternion.Inverse(spineData.rotations[last - 1]);
+                if (segments >= 2 && spineData.neckLook > 0f)
+                {
+                    Vector3 neckDir = CurveSegment(ref spineData, last - 1).normalized;
+                    Quaternion swing = remaining * Quaternion.Inverse(Quaternion.AngleAxis(BasisIKMath.TwistAngleRad(remaining, neckDir) * Mathf.Rad2Deg, neckDir));
+                    spineData.rotations[last - 1] = Quaternion.Slerp(Quaternion.identity, swing, spineData.neckLook) * spineData.rotations[last - 1];
+                    BendCurveToHead(ref spineData, toHead, share);
+                    remaining = headRotationOffset * Quaternion.Inverse(spineData.rotations[last - 1]);
+                }
+
+                if (segments >= 2)
+                {
+                    Vector3 neckDir = CurveSegment(ref spineData, last - 1).normalized;
+                    float twist = BasisIKMath.TwistAngleRad(remaining, neckDir) * Mathf.Rad2Deg;
+                    spineData.rotations[last - 1] = Quaternion.AngleAxis(twist * curveNeckTwist, neckDir) * spineData.rotations[last - 1];
+                }
+            }
+
+            spineData.targetSpinePositions[0] = spineData.hipTargetPosition;
+            for (int index = 0; index < last; index++)
+            {
+                spineData.targetSpinePositions[index + 1] = spineData.targetSpinePositions[index] + CurveSegment(ref spineData, index);
+            }
+        }
+
+        static void BendCurveToHead(ref SpineData spineData, Vector3 toHead, float share)
+        {
+            int last = spineData.restPositions.Length - 1;
+            for (int iteration = 0; iteration < curveIterations; iteration++)
+            {
+                Vector3 toTip = Vector3.zero;
+                for (int index = 1; index < last; index++)
+                {
+                    toTip += CurveSegment(ref spineData, index);
+                }
+                Vector3 axis = Vector3.Cross(toTip, toHead);
+                float angle = Mathf.Atan2(axis.magnitude, Vector3.Dot(toTip, toHead)) * Mathf.Rad2Deg;
+                if (angle <= curveTolerance)
+                {
+                    break;
+                }
+                axis = axis.normalized;
+                float step = Mathf.Min(angle * share, curveMaxStep / (last - 1));
+                for (int index = 1; index < last; index++)
+                {
+                    spineData.rotations[index] = Quaternion.AngleAxis(step * BendWeight(index, last - 1), axis) * spineData.rotations[index];
+                }
+            }
+        }
+
+        static float BendWeight(int index, int joints)
+        {
+            if (joints <= 1)
+            {
+                return index;
+            }
+            float k = index;
+            return k + curveLowerBias * (k - k * (k - 1f) / (joints - 1f));
+        }
+
+        static Vector3 CurveSegment(ref SpineData spineData, int index)
+        {
+            return spineData.rotations[index] * (spineData.restPositions[index + 1] - spineData.restPositions[index]);
         }
 
         // Keep chest target withing a reasonable reachable range, hopefully preventing weird twisting with low-quality tracking
@@ -265,6 +379,38 @@ public class RalivIKSpine
                 target = spineData.headTargetPosition + fromHead.normalized * chestToHead;
             }
             spineData.chestTargetPosition = target;
+        }
+        static void LimitChestTargetToCurve(ref SpineData spineData, Quaternion hipRotationOffset)
+        {
+            const int chest = 2;
+            if (spineData.targetSpinePositions.Length <= chest + 1)
+            {
+                return;
+            }
+            Vector3 curveChest = spineData.targetSpinePositions[chest];
+            Vector3 chestUp = spineData.targetSpinePositions[chest + 1] - curveChest;
+            if (chestUp.sqrMagnitude < BasisEerieMovement.sqrEpsilon)
+            {
+                return;
+            }
+            chestUp = chestUp.normalized;
+            Vector3 offset = spineData.chestTargetPosition - curveChest;
+            Vector3 along = chestUp * Vector3.Dot(offset, chestUp);
+            offset = along + (offset - along) * chestHorizontalWeight;
+
+            float maxOffset = spineData.length * chestMaxOffset;
+            if (offset.sqrMagnitude > maxOffset * maxOffset)
+            {
+                offset = offset.normalized * maxOffset;
+            }
+
+            Quaternion chestRotationOffset = spineData.chestTargetRotation * Quaternion.Inverse(spineData.restRotations[chest]);
+            Quaternion hipToChest = chestRotationOffset * Quaternion.Inverse(hipRotationOffset);
+            Quaternion hipToChestBend = hipToChest * Quaternion.Inverse(Quaternion.AngleAxis(BasisIKMath.TwistAngleRad(hipToChest, chestUp) * Mathf.Rad2Deg, chestUp));
+            float hipToChestAngle = Quaternion.Angle(Quaternion.identity, hipToChestBend);
+            offset *= 1f - Mathf.InverseLerp(chestBendFadeStart, chestBendFadeEnd, hipToChestAngle);
+
+            spineData.chestTargetPosition = curveChest + offset;
         }
         static Quaternion SafeFromToRotation(Vector3 from, Vector3 to)
         {

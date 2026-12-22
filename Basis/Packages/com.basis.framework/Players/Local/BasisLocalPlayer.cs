@@ -223,6 +223,7 @@ namespace Basis.Scripts.BasisSdk.Players
             }
 
             string unlockPassword = !string.IsNullOrEmpty(LastUsedAvatar.Pass) ? LastUsedAvatar.Pass : matchingKey?.Pass;
+            if (unlockPassword == null && BasisVrmDocument.IsVrmLocation(LastUsedAvatar.UniqueID)) unlockPassword = string.Empty;
             if (unlockPassword == null)
             {
                 BasisDebug.Log("failed to load last used : no stored password and no key found", BasisDebug.LogTag.Avatar);
@@ -345,7 +346,7 @@ namespace Basis.Scripts.BasisSdk.Players
         }
         public void OnSceneLoadedCallback(Scene scene, LoadSceneMode mode)
         {
-            if (SpawnPlayerOnSceneLoad)
+            if (SpawnPlayerOnSceneLoad && !BasisSceneFactory.IsHeldElsewhere(scene))
             {
                 // swap over to on scene load
                 BasisSceneFactory.SpawnPlayer(this);
@@ -664,7 +665,7 @@ namespace Basis.Scripts.BasisSdk.Players
             Quaternion desiredRotWS = Quaternion.LookRotation(flatFwd.normalized, Vector3.up);
 
             // Offset the avatar root by the head's T-pose offset so the head bone lands on headPosWS.
-            Vector3 headTposeLocal = BasisLocalBoneDriver.HeadControl.TposeLocalScaled.position + Vector3.up * LocalAvatarDriver.TposeSoleOffsetScaled();
+            Vector3 headTposeLocal = BasisLocalBoneDriver.HeadControl.BindTposeScaled + Vector3.up * LocalAvatarDriver.TposeSoleOffsetScaled();
             Vector3 avatarWorldPos = headPosWS - desiredRotWS * headTposeLocal;
 
             AvatarTransform.SetPositionAndRotation(avatarWorldPos, desiredRotWS);

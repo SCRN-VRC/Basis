@@ -24,12 +24,14 @@ public static partial class BasisNetworkEvents
     /// <summary>Registers the core channel handlers if not already done. Safe to call repeatedly.</summary>
     public static void EnsureInitialized()
     {
-        if (_coreHandlersRegistered)
+        if (!_coreHandlersRegistered)
         {
-            return;
+            _coreHandlersRegistered = true;
+            RegisterCoreHandlers();
         }
-        _coreHandlersRegistered = true;
-        RegisterCoreHandlers();
+        BasisAvatarHostClient.Initialize();
+        BasisContentKeyClient.Initialize();
+        BasisNetworkPreloadManager.Initialize();
     }
 
     public static void NetworkReceiveEvent(NetPeer peer, NetPacketReader Reader, byte channel, DeliveryMethod deliveryMethod)
@@ -755,6 +757,27 @@ public static partial class BasisNetworkEvents
                                 jiggleGrabRigIndex, jiggleGrabPointIndex, jiggleGrabHand, jiggleGrabBoneHash, jiggleGrabOffset);
                         });
                         break;
+                    case BasisNetworkCommons.EventType_CameraPuckShare:
+                        byte puckOp = Reader.GetByte();
+                        ushort puckSenderId = Reader.GetUShort();
+                        bool puckShared = false;
+                        UnityEngine.Vector3 puckPosition = default;
+                        UnityEngine.Quaternion puckRotation = UnityEngine.Quaternion.identity;
+                        if (puckOp == BasisNetworkCommons.CameraPuckShareOp_Shared)
+                        {
+                            puckShared = Reader.GetByte() != 0;
+                        }
+                        else if (puckOp == BasisNetworkCommons.CameraPuckShareOp_Move)
+                        {
+                            puckPosition = new UnityEngine.Vector3(Reader.GetFloat(), Reader.GetFloat(), Reader.GetFloat());
+                            puckRotation = new UnityEngine.Quaternion(Reader.GetFloat(), Reader.GetFloat(), Reader.GetFloat(), Reader.GetFloat());
+                        }
+                        Reader.Recycle();
+                        BasisDeviceManagement.EnqueueOnMainThread(() =>
+                        {
+                            BasisNetworkPIPCameraDriver.OnRemotePuckShare(puckOp, puckSenderId, puckPosition, puckRotation, puckShared);
+                        });
+                        break;
                     default:
                         BNL.LogError($"Unknown EventsChannel event type: {eventType}");
                         Reader.Recycle();
@@ -787,8 +810,6 @@ public static partial class BasisNetworkEvents
         });
 
         BasisClientMessageRegistry.RegisterCore(BasisNetworkCommons.StorageChannel, BasisServerStorageClient.HandleReply);
-        BasisAvatarHostClient.Initialize();
-        BasisContentKeyClient.Initialize();
     }
     [AutoStaticsCleanup] public static Action<BasisNetworkStatistics.Snapshot> Snapshotdata;
     public static void IncomingData(NetPacketReader Reader)

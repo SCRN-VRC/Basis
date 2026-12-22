@@ -94,6 +94,7 @@ namespace Basis.IK
             input.TargetRotation = tRot;
             input.HintPosition = hint;
             input.HintWeight = hintIsTracker ? 1f : 0f;
+            input.ReachSoftness = kneeReachSoftness;
             input.TargetOffset = targetOffset;
             input.BendNormal = bendNormal;
             input.AnteriorNormal = kneeAnteriorRef;
@@ -103,7 +104,7 @@ namespace Basis.IK
             input.HasBodyFrame = bodyFrame.Valid;
             input.HipsForward = bodyFrame.Forward;
             input.HipsRight = bodyFrame.Right;
-            input.FootForward = (isLeft ? targetRotationLeftLowerLeg : targetRotationRightLowerLeg) * Vector3.forward; // Foot target's control rotation, before any preserveTip swap
+            input.FootRotation = isLeft ? targetRotationLeftLowerLeg : targetRotationRightLowerLeg; // Foot target's control rotation, before any preserveTip swap
             input.Up = playerUp;
 
             BasisLegSolveCore.Solve(input, out BasisLegSolveResult result);
@@ -113,9 +114,6 @@ namespace Basis.IK
                 ref BasisLegDiagnostics d = ref Ref(legDiagnostics, legSlot);
                 d.ReachRatio = result.ReachRatio;
                 d.KneeAngleDeg = result.KneeAngleDeg;
-                d.AxisSource = result.AxisSource;
-                d.HintApplied = result.HintApplied ? 1f : 0f;
-                d.ShinRollDeg = result.ShinRollDeg;
             }
 
             poseStream.SetRotation(mid, result.MidDelta * poseStream.GetRotation(mid));

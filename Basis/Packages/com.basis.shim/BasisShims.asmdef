@@ -3,6 +3,9 @@
     "rootNamespace": "",
     "references": [
         "Unity.Mathematics",
+        "Unity.Burst",
+        "Unity.Collections",
+        "Basis.Eerie.Movement",
         "BasisNetworkCore",
         "BasisDebug",
         "Cilbox",
@@ -11,6 +14,7 @@
         "Basis Framework",
         "SteamAudioUnity",
         "glTFast",
+        "BasisBundleManagement",
         "BasisCommon",
         "BasisSettings",
         "BasisMediaPlayer",
@@ -33,6 +37,21 @@
             "name": "com.basis.examples",
             "expression": "",
             "define": "BASIS_HAS_EXAMPLES"
+        },
+        {
+            "name": "com.steam.steamaudio",
+            "expression": "",
+            "define": "BASIS_HAS_STEAMAUDIO"
+        },
+        {
+            "name": "dev.hai-vr.basis.comms",
+            "expression": "",
+            "define": "BASIS_HAS_COMMS"
+        },
+        {
+            "name": "com.basis.mediaplayer",
+            "expression": "",
+            "define": "BASIS_HAS_MEDIAPLAYER"
         }
     ],
     "noEngineReferences": false

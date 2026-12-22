@@ -74,6 +74,14 @@ namespace Basis.BasisUI
             measureButton.Descriptor.SetTitle(BasisLocalization.Get("calibration.measureMe"));
             measureButton.Descriptor.SetTooltip(BasisLocalization.Get("calibration.measureMe.tooltip"));
 
+            // The single most reliable measurement available, and the only one a permanently-seated
+            // player has: their own answer.
+            var heightField = PanelTextField.CreateNewEntry(container);
+            heightField.Descriptor.SetTitle(BasisLocalization.Get("settings.calibration.yourHeight"));
+            heightField.Descriptor.SetTooltip(BasisLocalization.Get("settings.calibration.yourHeight.tooltip"));
+            heightField.SetValueWithoutNotify(BasisStatedHeight.FormatCompact(BasisStatedHeight.Meters));
+            heightField.OnValueChanged += text => OnStatedHeightEntered(heightField, text);
+
             // See-through calibration mirror (implementation registers from the examples assembly):
             // shows only your avatar + calibration visuals, and unlike the pinned Personal Mirror it
             // spawns without closing the menu. Off by default.
@@ -117,6 +125,21 @@ namespace Basis.BasisUI
             seatedModeDropdown.AssignBinding(BasisSettingsDefaults.SitStand);
             NarrowDropdownForPanel(seatedModeDropdown);
 
+            var spineLockDropdown = PanelDropdown.CreateNewEntry(container);
+            spineLockDropdown.Descriptor.SetTitle(BasisLocalization.Get("settings.bodyTracking.spineLockMode"));
+            spineLockDropdown.Descriptor.SetTooltip(BasisLocalization.Get("settings.bodyTracking.spineLockMode.tooltip"));
+            spineLockDropdown.AssignLocalizedEntries(
+                new List<string> { SpineLock_Hips, SpineLock_Head, SpineLock_Both },
+                new List<string> { "settings.bodyTracking.spineLock.hips", "settings.bodyTracking.spineLock.head", "settings.bodyTracking.spineLock.both" },
+                new List<string> { "settings.bodyTracking.spineLock.hips.tooltip", "settings.bodyTracking.spineLock.head.tooltip", "settings.bodyTracking.spineLock.both.tooltip" });
+            spineLockDropdown.SetValueWithoutNotify(BasisSettingsDefaults.FBIKLockBoth.RawValue ? SpineLock_Both : BasisSettingsDefaults.FBIKLockHips.RawValue ? SpineLock_Hips : SpineLock_Head);
+            spineLockDropdown.OnValueChanged += value =>
+            {
+                BasisSettingsDefaults.FBIKLockBoth.SetValue(value == SpineLock_Both);
+                BasisSettingsDefaults.FBIKLockHips.SetValue(value != SpineLock_Head);
+            };
+            NarrowDropdownForPanel(spineLockDropdown);
+
             // How the avatar is sized against the player, by eye height or by arms, with
             // the arm ratio right under it. Auto picks arms in 3-point and eye height in full body.
             var scalingModeDropdown = PanelDropdown.CreateNewEntry(container);
@@ -153,40 +176,10 @@ namespace Basis.BasisUI
             scalingModeDropdown.OnValueChanged += _ => UpdateScalingControlsAndLayout();
             UpdateScalingControls();
 
-            // Avatar scale
-            var customScaleToggle = PanelToggle.CreateNewEntry(container);
-            customScaleToggle.Descriptor.SetTitle(BasisLocalization.Get("settings.bodyTracking.customScale"));
-            customScaleToggle.Descriptor.SetTooltip(BasisLocalization.Get("calibration.customScale.tooltip"));
-            customScaleToggle.AssignBinding(BasisSettingsDefaults.CustomScale);
-
-            var avatarScaleSlider = PanelSlider.CreateAndBind(
-                container,
-                PanelSlider.SliderSettings.Advanced(BasisLocalization.Get("settings.bodyTracking.avatarHeightScale"), 0.1f, 5f, false, 2, ValueDisplayMode.Meters),
-                BasisSettingsDefaults.SelectedScale);
-            if (avatarScaleSlider != null)
-            {
-                avatarScaleSlider.Descriptor.SetTooltip(FormatScaleMeters(avatarScaleSlider.Value));
-                avatarScaleSlider.OnValueChanged += value => avatarScaleSlider.Descriptor.SetTooltip(FormatScaleMeters(value));
-                avatarScaleSlider.gameObject.SetActive(BasisSettingsDefaults.CustomScale.RawValue);
-                customScaleToggle.OnValueChanged += visible =>
-                {
-                    avatarScaleSlider.gameObject.SetActive(visible);
-                    layout.ForceRebuild();
-                };
-            }
-
             // Everything a player only touches when the automatic fit is not doing what they want.
             // Collapsed by default so the panel is a Calibrate button, a Measure Me button and a mode.
             // The report lives in there, so drop the previous panel's reference whether or not the
             // section rebuilds it.
-            // The single most reliable measurement available, and the only one a permanently-seated
-            // player has: their own answer.
-            var heightField = PanelTextField.CreateNewEntry(container);
-            heightField.Descriptor.SetTitle(BasisLocalization.Get("settings.calibration.yourHeight"));
-            heightField.Descriptor.SetTooltip(BasisLocalization.Get("settings.calibration.yourHeight.tooltip"));
-            heightField.SetValueWithoutNotify(BasisStatedHeight.FormatCompact(BasisStatedHeight.Meters));
-            heightField.OnValueChanged += text => OnStatedHeightEntered(heightField, text);
-
             _reportGroup = null;
             PanelSectionToggleHelpers.CreateCollapsibleFlatSection(
                 container,
@@ -195,6 +188,10 @@ namespace Basis.BasisUI
                 false,
                 _ => layout.ForceRebuild());
         }
+
+        private const string SpineLock_Hips = "hips";
+        private const string SpineLock_Head = "head";
+        private const string SpineLock_Both = "both";
 
         private void BuildAdvancedSection(RectTransform container)
         {
@@ -207,19 +204,7 @@ namespace Basis.BasisUI
                 _reportGroup.SetDescription(BasisCalibrationQualityReport.HasReport ? BasisCalibrationQualityReport.BuildSummary() : BasisLocalization.Get("calibration.report.empty"));
             }
 
-            // Keep observing the player's real size while they play instead of trusting the pose they
-            // happened to be in when an avatar loaded (VR only; see BasisBodyEvidenceSampler).
-            var continuousMeasureToggle = PanelToggle.CreateNewEntry(container);
-            continuousMeasureToggle.Descriptor.SetTitle(BasisLocalization.Get("settings.calibration.continuousBodyMeasurement"));
-            continuousMeasureToggle.Descriptor.SetTooltip(BasisLocalization.Get("settings.calibration.continuousBodyMeasurement.tooltip"));
-            continuousMeasureToggle.AssignBinding(BasisSettingsDefaults.ContinuousBodyMeasurement);
-
-            // Off: calibrating keeps the current body size instead of re-measuring it, so binding
-            // trackers doesn't rescale the world and shift the view.
-            var remeasureOnCalibrateToggle = PanelToggle.CreateNewEntry(container);
-            remeasureOnCalibrateToggle.Descriptor.SetTitle(BasisLocalization.Get("settings.calibration.remeasureHeightOnCalibration"));
-            remeasureOnCalibrateToggle.Descriptor.SetTooltip(BasisLocalization.Get("settings.calibration.remeasureHeightOnCalibration.tooltip"));
-            remeasureOnCalibrateToggle.AssignBinding(BasisSettingsDefaults.RemeasureHeightOnCalibration);
+            SettingsProviderIK.CreateRememberCalibrationControls(container);
 
             // Lock-in guides toggle (shrinking spheres + foot-forward guide while calibrating).
             if (BasisSettingsDefaults.DevShowCalibrationDebug.RawValue)
@@ -234,6 +219,8 @@ namespace Basis.BasisUI
 
         private static string FormatScaleMeters(float meters) => meters.ToString("0.##") + " m";
 
+        private const float CalibrationDropdownMinWidth = 260f;
+
         // The dropdown control prefab is sized for the wide settings page; in the slim calibration panel its
         // label gets squished. Inset the control's left edge (the RectTransform "Left" field) so the title has room.
         private const float CalibrationDropdownLeftInset = 200f;
@@ -243,9 +230,19 @@ namespace Basis.BasisUI
             {
                 return;
             }
-            if (dropdown.DropdownComponent.transform is RectTransform rt)
+            for (Transform t = dropdown.DropdownComponent.transform; t != null; t = t.parent)
             {
-                rt.offsetMin = new Vector2(CalibrationDropdownLeftInset, rt.offsetMin.y);
+                foreach (UnityEngine.UI.LayoutElement element in t.GetComponents<UnityEngine.UI.LayoutElement>())
+                {
+                    if (element.minWidth > CalibrationDropdownMinWidth)
+                    {
+                        element.minWidth = CalibrationDropdownMinWidth;
+                    }
+                }
+                if (t == dropdown.transform)
+                {
+                    break;
+                }
             }
         }
 
@@ -266,6 +263,7 @@ namespace Basis.BasisUI
             BasisHeightDriver.BeginMeasureWindow();
             BasisHeightDriver.HasGenuinePlayerEyeHeight = false;
             BasisHeightDriver.CapturePlayerHeight();
+            BasisHeightDriver.PersistCalibratedBodySize();
             BasisHeightDriver.ApplyScaleAndHeight();
 
             BasisNotificationCenter.LogResolved(
@@ -323,6 +321,7 @@ namespace Basis.BasisUI
             _rightPressed = false;
 
             Button.Descriptor.SetTitle(GetAwaitConfirmTitle());
+            BasisHeightDriver.HoldAutoResolutionAndApply(BasisAvatarIKStageCalibration.HasFbTrackerCandidates());
             localplayer.LocalAvatarDriver.PutAvatarIntoTPose();
             BasisCalibrationLockInVisualizer.Begin();
             SubscribeToTriggers();
@@ -411,6 +410,11 @@ namespace Basis.BasisUI
             {
                 BasisLocalPlayer.Instance.LocalAvatarDriver.ResetAvatarAnimator();
                 BasisLocalPlayer.Instance.LocalRigDriver.RigLayerActive = true;
+            }
+
+            if (!_calibrated && BasisHeightDriver.ReleaseAutoResolution())
+            {
+                BasisHeightDriver.ApplyScaleAndHeight();
             }
 
             BasisUINeedsVisibleTrackers.Remove(BasisLocalPlayer.Instance);

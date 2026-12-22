@@ -141,14 +141,10 @@ public partial class SMModuleCalibration : BasisSettingsBase
     private static string K_RS_EURO_POS => BasisSettingsDefaults.FBIKRightShoulderEuroPos.BindingKey;
     private static string K_RS_EURO_ROT => BasisSettingsDefaults.FBIKRightShoulderEuroRot.BindingKey;
 
-    // IK Collider & Tuning keys
-    private static string K_FBIK_COLLISIONS_ENABLED => BasisSettingsDefaults.FBIKCollisionsEnabled.BindingKey;
-    private static string K_FBIK_PROTECT_ELBOW => BasisSettingsDefaults.FBIKProtectElbow.BindingKey;
-    private static string K_FBIK_COLLIDE_TRACKED_ELBOW => BasisSettingsDefaults.FBIKCollideTrackedElbow.BindingKey;
-    private static string K_FBIK_CHEST_RADIUS => BasisSettingsDefaults.FBIKChestRadius.BindingKey;
-    private static string K_FBIK_COLLISION_SKIN => BasisSettingsDefaults.FBIKCollisionSkin.BindingKey;
-    private static string K_FBIK_HAND_RADIUS => BasisSettingsDefaults.FBIKHandRadius.BindingKey;
-    private static string K_FBIK_HAND_SKIN => BasisSettingsDefaults.FBIKHandSkin.BindingKey;
+    // IK Tuning keys
+    private static string K_FBIK_ELBOW_HINT_ROTATION_ONLY => BasisSettingsDefaults.FBIKElbowHintRotationOnly.BindingKey;
+    private static string K_FBIK_LOCK_HIPS => BasisSettingsDefaults.FBIKLockHips.BindingKey;
+    private static string K_FBIK_LOCK_BOTH => BasisSettingsDefaults.FBIKLockBoth.BindingKey;
     private static string K_FBIK_SHOULDER_SOLVE => BasisSettingsDefaults.FBIKShoulderSolveEnabled.BindingKey;
     private static string K_FBIK_SHOULDER_ELEVATION => BasisSettingsDefaults.FBIKShoulderElevation.BindingKey;
     private static string K_FBIK_SHOULDER_PROTRACTION => BasisSettingsDefaults.FBIKShoulderProtraction.BindingKey;
@@ -281,12 +277,21 @@ public partial class SMModuleCalibration : BasisSettingsBase
                 }
 
             case var s when s == K_FBIK_BODY_FIT:
-            case var s2 when s2 == K_FBIK_BODY_FIT_MAX_DEVIATION:
-                BasisHeightDriver.ApplyScaleAndHeight();
+                if (_lastBodyFit != null && optionValue == _lastBodyFit) break;
+                _pendingBodyFit = optionValue;
+                _bodyFitPending = true;
+                break;
+
+            case var s when s == K_FBIK_BODY_FIT_MAX_DEVIATION:
+                if (_lastBodyFitDeviation != null && optionValue == _lastBodyFitDeviation) break;
+                _pendingBodyFitDeviation = optionValue;
+                _bodyFitPending = true;
                 break;
 
             case var s when s == K_ARM_SPAN_ESTIMATE_RATIO:
-                BasisHeightDriver.OnArmSpanRatioChanged();
+                if (_lastArmRatio != null && optionValue == _lastArmRatio) break;
+                _pendingArmRatio = optionValue;
+                _armRatioPending = true;
                 break;
 
             // ---------- GLOBAL ONE EURO PARAMS ----------
@@ -569,33 +574,17 @@ public partial class SMModuleCalibration : BasisSettingsBase
                 if (bool.TryParse(optionValue, out var brs3)) BasisLocalRigDriver.EuroRot[BasisLocalRigDriver.sRightShoulder] = brs3;
                 break;
 
-            // ---------- IK COLLIDER & TUNING ----------
-            case var s when s == K_FBIK_COLLISIONS_ENABLED:
-                if (bool.TryParse(optionValue, out var colEn)) ApplyIKDataBool((ref BasisEerieMovement d) => d.collisionsEnabled = colEn);
+            // ---------- IK TUNING ----------
+            case var s when s == K_FBIK_ELBOW_HINT_ROTATION_ONLY:
+                if (bool.TryParse(optionValue, out var ehroVal)) ApplyIKDataBool((ref BasisEerieMovement d) => d.elbowHintRotationOnly = ehroVal);
                 break;
 
-            case var s when s == K_FBIK_PROTECT_ELBOW:
-                if (bool.TryParse(optionValue, out var peVal)) ApplyIKDataBool((ref BasisEerieMovement d) => d.protectElbow = peVal);
+            case var s when s == K_FBIK_LOCK_HIPS:
+                if (bool.TryParse(optionValue, out var lhVal)) ApplyIKDataBool((ref BasisEerieMovement d) => d.lockHips = lhVal);
                 break;
 
-            case var s when s == K_FBIK_COLLIDE_TRACKED_ELBOW:
-                if (bool.TryParse(optionValue, out var cteVal)) ApplyIKDataBool((ref BasisEerieMovement d) => d.collideTrackedElbow = cteVal);
-                break;
-
-            case var s when s == K_FBIK_CHEST_RADIUS:
-                if (SliderReadOption(optionValue, out var crVal)) ApplyIKDataFloat((ref BasisEerieMovement d) => d.chestRadius = crVal);
-                break;
-
-            case var s when s == K_FBIK_COLLISION_SKIN:
-                if (SliderReadOption(optionValue, out var csVal)) ApplyIKDataFloat((ref BasisEerieMovement d) => d.collisionSkin = csVal);
-                break;
-
-            case var s when s == K_FBIK_HAND_RADIUS:
-                if (SliderReadOption(optionValue, out var hrVal)) ApplyIKDataFloat((ref BasisEerieMovement d) => d.handRadius = hrVal);
-                break;
-
-            case var s when s == K_FBIK_HAND_SKIN:
-                if (SliderReadOption(optionValue, out var hsVal)) ApplyIKDataFloat((ref BasisEerieMovement d) => d.handSkin = hsVal);
+            case var s when s == K_FBIK_LOCK_BOTH:
+                if (bool.TryParse(optionValue, out var lbVal)) ApplyIKDataBool((ref BasisEerieMovement d) => d.lockBoth = lbVal);
                 break;
 
             case var s when s == K_FBIK_SHOULDER_SOLVE:
@@ -624,10 +613,29 @@ public partial class SMModuleCalibration : BasisSettingsBase
         }
     }
 
+    private static bool _bodyFitPending, _armRatioPending;
+    private static string _lastBodyFit, _lastBodyFitDeviation, _lastArmRatio, _pendingBodyFit, _pendingBodyFitDeviation, _pendingArmRatio;
+
     public override void ChangedSettings()
     {
+        bool bodyFit = _bodyFitPending, armRatio = _armRatioPending;
+        _bodyFitPending = false;
+        _armRatioPending = false;
+        if (BasisLocalPlayer.Instance != null && BasisLocalPlayer.PlayerReady)
+        {
+            if (_pendingBodyFit != null) _lastBodyFit = _pendingBodyFit;
+            if (_pendingBodyFitDeviation != null) _lastBodyFitDeviation = _pendingBodyFitDeviation;
+            if (_pendingArmRatio != null) _lastArmRatio = _pendingArmRatio;
+        }
+        if (ApplyHeightSettings()) return;
+        if (bodyFit) BasisHeightDriver.ApplyScaleAndHeight();
+        else if (armRatio) BasisHeightDriver.OnArmSpanRatioChanged();
+    }
+
+    private static bool ApplyHeightSettings()
+    {
         if (!_dirty && _hasApplied)
-            return;
+            return false;
 
         bool sameAsLast =
             _hasApplied &&
@@ -638,13 +646,15 @@ public partial class SMModuleCalibration : BasisSettingsBase
         if (sameAsLast)
         {
             _dirty = false;
-            return;
+            return false;
         }
 
         bool modeChanged = _hasApplied && _lastHeightMode != HeightMode;
+        bool applied = false;
         if ((ApplyCustomScale || _lastApplyCustomScale || modeChanged) && BasisLocalPlayer.Instance != null && BasisLocalPlayer.PlayerReady)
         {
             BasisHeightDriver.ApplyScaleAndHeight();
+            applied = true;
         }
 
         _hasApplied = true;
@@ -658,6 +668,7 @@ public partial class SMModuleCalibration : BasisSettingsBase
             $"Applied height settings. HeightMode {HeightMode} " +
             $"SelectedScale {SelectedScale}, ApplyCustomScale {ApplyCustomScale}"
         );
+        return applied;
     }
 
     private delegate void IKDataAction(ref BasisEerieMovement data);

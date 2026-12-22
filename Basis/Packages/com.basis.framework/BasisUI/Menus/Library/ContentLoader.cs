@@ -66,7 +66,7 @@ namespace Basis.BasisUI
             // Fire reachability check in parallel with the avatar load
             Task<BeeResult<bool>> reachabilityTask = null;
             string remoteUrl = bundle.BasisRemoteBundleEncrypted?.RemoteBeeFileLocation;
-            if (!string.IsNullOrEmpty(remoteUrl) && Uri.TryCreate(remoteUrl, UriKind.Absolute, out _))
+            if (!string.IsNullOrEmpty(remoteUrl) && Uri.TryCreate(remoteUrl, UriKind.Absolute, out Uri remoteUri) && (remoteUri.Scheme == Uri.UriSchemeHttp || remoteUri.Scheme == Uri.UriSchemeHttps))
             {
                 BasisDebug.Log($"Checking avatar file reachability: {remoteUrl}", BasisDebug.LogTag.Avatar);
                 reachabilityTask = BasisIOManagement.CheckRemoteFileReachable(remoteUrl);
@@ -705,9 +705,11 @@ namespace Basis.BasisUI
                     case BundledContentHolder.NetworkType.Synchronized:
                         try
                         {
-                            bool ok = BasisNetworkSpawnItem.RequestSceneLoad(item.Pass, item.Url, persistent, admin, out LocalLoadResource syncResource, loadStrategy: 2);
+                            byte syncStrategy = BasisNetworkPreloadManager.TakeSynchronizedStrategy();
+                            bool ok = BasisNetworkSpawnItem.RequestSceneLoad(item.Pass, item.Url, persistent, admin, out LocalLoadResource syncResource, loadStrategy: syncStrategy);
                             if (ok)
                             {
+                                if (syncStrategy == BasisPredownloadProtocol.StrategySynchronizedClearAll) BasisNetworkPreloadManager.ClearLocalContentOnSpawn(syncResource.LoadedNetID);
                                 BasisDebug.Log($"Requested synchronized SceneLoad for {item.Url}, NetID={syncResource.LoadedNetID}", BasisDebug.LogTag.Networking);
                             }
                             else

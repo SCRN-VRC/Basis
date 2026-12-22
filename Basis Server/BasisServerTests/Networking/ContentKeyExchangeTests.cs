@@ -341,6 +341,23 @@ public sealed class ContentKeyExchangeTests
     }
 
     [Fact]
+    public async Task KeysFetchedBeforeTheLoaderOwnsThemOutliveEveryHolder()
+    {
+        using SimNet net = new(3);
+        byte[] grant = MakeGrant(4), worldId = ContentId("https://example.invalid/admin-world.bee", string.Empty);
+        TaskCompletionSource<byte[]> fetched = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        net.Ledger.Fetch(0, worldId, result => fetched.TrySetResult(result));
+        await Task.Delay(50);
+        await net.Peers[0].Own(worldId, () => Task.FromResult(grant));
+        Assert.Equal(grant, await fetched.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Equal(grant, await net.Peers[1].ResolveAsync(0, worldId).WaitAsync(TimeSpan.FromSeconds(10)));
+        net.Leave(0);
+        net.Leave(1);
+        await Task.Delay(50);
+        Assert.Equal(grant, await net.Peers[2].ResolveAsync(0, worldId).WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
     public void SealedKeysOpenOnlyForTheirRequestAndContent()
     {
         NewKeyPair(out byte[] requesterPrivate, out byte[] requesterPublic);
@@ -381,10 +398,14 @@ public sealed class ContentKeyExchangeTests
         Assert.True(BasisNetworkVersion.TryGetFallback(BasisNetworkVersion.LegacyLoginVersion, out legacy, out protocol));
         Assert.True(legacy);
         Assert.Equal(0, protocol);
+        Assert.True(BasisNetworkVersion.TryGetFallback(58, out legacy, out protocol));
+        Assert.False(legacy);
+        Assert.Equal(58, protocol);
         Assert.False(BasisNetworkVersion.TryGetFallback(56, out _, out _));
         Assert.False(BasisNetworkVersion.TryGetFallback(BasisNetworkVersion.ServerVersion, out _, out _));
-        Assert.False(BasisNetworkVersion.TryGetFallback(59, out _, out _));
+        Assert.False(BasisNetworkVersion.TryGetFallback((ushort)(BasisNetworkVersion.ServerVersion + 1), out _, out _));
         Assert.True(BasisNetworkVersion.SendsUnlockPasswords(false, 57));
+        Assert.False(BasisNetworkVersion.SendsUnlockPasswords(false, 58));
         Assert.True(BasisNetworkVersion.SendsUnlockPasswords(true, 0));
         Assert.False(BasisNetworkVersion.SendsUnlockPasswords(false, 0));
         Assert.False(BasisNetworkVersion.SendsUnlockPasswords(false, BasisNetworkVersion.ServerVersion));

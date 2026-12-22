@@ -70,7 +70,7 @@ namespace Basis.Scripts.UI
             // list with the old cached count throws ArgumentOutOfRange.
             List<BasisInput> snapshot = Inputs;
             int DevicesCount = snapshot.Count;
-            _vrScrollStick = ReadRightHandScrollStick(snapshot, DevicesCount);
+            _vrScrollStick = ReadScrollStick(snapshot, DevicesCount, BasisOneHanded.HandOr(BasisBoneTrackedRole.RightHand));
             HasTarget = false;
             var EffectiveMouseAction = false;
 
@@ -82,7 +82,7 @@ namespace Basis.Scripts.UI
                     continue;
                 }
 
-                if (input.HasRaycaster && !input.PointerActive)
+                if (input.HasRaycaster && (!input.PointerActive || BasisHandBlocks.IsBlocked(input, BasisHandBlockKind.Raycast)))
                 {
                     var staleEventData = input.BasisUIRaycast.CurrentEventData;
                     if (staleEventData != null && staleEventData.WasLastDown)
@@ -230,12 +230,12 @@ namespace Basis.Scripts.UI
             }
         }
 
-        private static Vector2 ReadRightHandScrollStick(List<BasisInput> snapshot, int DevicesCount)
+        private static Vector2 ReadScrollStick(List<BasisInput> snapshot, int DevicesCount, BasisBoneTrackedRole hand)
         {
             for (int Index = 0; Index < DevicesCount; Index++)
             {
                 BasisInput input = snapshot[Index];
-                if (input != null && input.TryGetRole(out BasisBoneTrackedRole role) && role == BasisBoneTrackedRole.RightHand)
+                if (input != null && input.TryGetRole(out BasisBoneTrackedRole role) && role == hand)
                 {
                     return input.CurrentInputState.Primary2DAxisDeadZoned;
                 }

@@ -166,20 +166,7 @@ public static partial class BasisHeightDriver
     public static void OnAvatarFBCalibration()
     {
         HasUserCalibratedHeight = true;
-        // Re-measuring here reads the headset at whatever pose the player binds in, and any change to the
-        // eye height moves the camera by that delta x DeviceScale (the grounding offset re-centres on the
-        // new eye). With the option off, keep the current size; CapturePlayerHeight(false) still measures
-        // anything that has no genuine value yet, so a first calibration is never left on the fallback.
-        bool remeasure = BasisSettingsDefaults.RemeasureHeightOnCalibration.RawValue;
-        if (remeasure)
-        {
-            // An explicit recalibration is the player saying the current fit is wrong, so the observations
-            // that produced it have to go with it — otherwise the high-water estimate would simply be
-            // re-adopted a moment later and recalibrating could never change anything. This is the escape
-            // hatch for a session poisoned by a bad tracking episode or a different person in the headset.
-            BasisBodyEvidenceSampler.ResetEvidence();
-        }
-        CapturePlayerHeight(recaptureEyeHeight: remeasure);
+        CapturePlayerHeight(recaptureEyeHeight: false);
         PersistCalibratedBodySize();
         ApplyScaleAndHeight();
         ScheduleHeightChangeCallback(HeightModeChange.OnAvatarFBCalibration);
@@ -189,7 +176,7 @@ public static partial class BasisHeightDriver
     public const float MinPlausibleBodyMeasure = 0.8f;
     public const float MaxPlausibleBodyMeasure = 2.8f;
 
-    private static void PersistCalibratedBodySize()
+    public static void PersistCalibratedBodySize()
     {
         if (SMModuleSitStand.IsSteatedMode || HasGenuinePlayerEyeHeight == false)
         {
@@ -277,15 +264,10 @@ public static partial class BasisHeightDriver
     {
         SelectedScale = SanitizePositive(SelectedScale, FallbackHeightInMeters);
 
-        // A per-avatar nudge rides on top of the resolved target, so an avatar whose proportions the fit
-        // cannot fully rescue can be corrected without distorting the player's measured body size —
-        // which would otherwise follow them onto every other avatar they wear.
-        BasisPerAvatarScale.RefreshForCurrentAvatar();
-
         // Resolve target + denominator in eye-height metres (the space admin limits use) so the clamp
         // is correct in every height mode. Scaling off keeps the factor at 1x unless a limit pulls in.
         float avatarEye = SanitizePositive(AvatarEyeHeight, FallbackHeightInMeters);
-        float targetEyeMeters = ClampToAdminEyeHeight((ScaleAvatar ? SelectedScale : avatarEye) * BasisPerAvatarScale.Current);
+        float targetEyeMeters = ClampToAdminEyeHeight(ScaleAvatar ? SelectedScale : avatarEye);
         ScaledToMatchValue = targetEyeMeters / avatarEye;
 
         BasisDebug.Log($"Applying Scale to Avatar {ScaledToMatchValue}", BasisDebug.LogTag.Avatar);
@@ -328,11 +310,8 @@ public static partial class BasisHeightDriver
 
         HasRuntimeOscEyeHeightOverride = true;
         RuntimeOscEyeHeightMeters = eyeHeightMeters;
-        BasisPerAvatarScale.RefreshForCurrentAvatar();
-        float selectedEyeHeight = eyeHeightMeters / Mathf.Max(BasisPerAvatarScale.Current, 1e-3f);
-        SMModuleCalibration.SelectedScale = selectedEyeHeight;
-        BasisSettingsDefaults.SelectedScale.SetValueWithoutNotify(selectedEyeHeight);
-        SettingsProviderIK.SetAvatarScaleSliderValueWithoutNotify(selectedEyeHeight);
+        SMModuleCalibration.SelectedScale = eyeHeightMeters;
+        BasisSettingsDefaults.SelectedScale.SetValueWithoutNotify(eyeHeightMeters);
         ScaledToMatchValue = scaleFactor;
 
         ApplyAvatarScale(scaleFactor);
@@ -416,6 +395,9 @@ public static partial class BasisHeightDriver
             c.SetTposeScaled(c.TposeLocal.position * ScaleFactor, c.TposeLocal.rotation);
             c.ScaledOffset = c.Offset * ScaleFactor;
         }
+
+        player.LocalRigDriver?.RecomputeBindTpose();
+        player.LocalVirtualSpineDriver?.InvalidateScaleDependentState();
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -539,7 +521,7 @@ public static partial class BasisHeightDriver
     public const float MeasureWindowSeconds = 60f;
     private static float s_measureWindowRemaining;
     public static bool MeasureWindowOpen => s_measureWindowRemaining > 0f;
-    public static bool ObservingBodyEvidence => BasisSettingsDefaults.ContinuousBodyMeasurement.RawValue || MeasureWindowOpen;
+    public static bool ObservingBodyEvidence => MeasureWindowOpen;
 
     public static void BeginMeasureWindow()
     {
@@ -589,6 +571,7 @@ public static partial class BasisHeightDriver
         if (!Mathf.Approximately(PlayerEyeHeight, s_targetEye)) EyeHeightSource = BasisBodyMeasurementSource.Measured;
         PlayerEyeHeight = s_targetEye;
         HasGenuinePlayerEyeHeight |= s_targetEyeGenuine;
+        PersistCalibratedBodySize();
         ApplyScaleAndHeight();
         AnnounceRefit();
     }
@@ -678,6 +661,16 @@ public static partial class BasisHeightDriver
     /// offsets are captured shifts the player sideways (KeepHeadInPlaceAcrossScale).
     /// </summary>
     public static void HoldAutoResolution(bool hasLowerBodyTrackers) => s_heldAutoLowerBody = hasLowerBodyTrackers;
+
+    public static void HoldAutoResolutionAndApply(bool hasLowerBodyTrackers)
+    {
+        BasisSelectedHeightMode before = ResolveHeightMode(SMModuleCalibration.HeightMode);
+        HoldAutoResolution(hasLowerBodyTrackers);
+        if (ResolveHeightMode(SMModuleCalibration.HeightMode) != before)
+        {
+            ApplyScaleAndHeight();
+        }
+    }
 
     /// <summary>
     /// Ends a <see cref="HoldAutoResolution"/>. Returns true when Auto now resolves differently than

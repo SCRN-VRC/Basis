@@ -8,11 +8,16 @@ namespace Basis.IK
         public const float MinElbowInteriorDeg = 20f;
         public const float HeadFadeStartSin = 0.15f, HeadFadeFullSin = 0.45f, RestOutward = 0.35f, RestBack = 0.25f;
         public const float MinReachFraction = 0.05f, MinReachDirectionFraction = 0.15f,ModelWeight = 0.85f, TeleportFraction = 0.6f;
-        public const float ForearmHandTwistShare = 0.75f;
-        public const float ForearmRollMaxDeg = 120f, WrapFadeStartDeg = 155f, WrapFadeEndDeg = 178f;
-        public const float UpperArmPoleTwistShare = 0.5f;
+        public const float ForearmHandTwistShare = 0.70f, UpperArmHandTwistShare = 0.25f;
+        public const float HandRollBiasDeg = 40f, HandTwistLimitDeg = 180f;
+        public const float UpperArmPoleTwistShare = 0.5f, UpperArmPoleUnwrapMaxDeg = 270f;
+        public const float UpperArmPoleRaisedShare = 1f, UpperArmPoleRaiseStart = 0.1f, UpperArmPoleRaiseEnd = 0.8f;
+        public const float UpperArmPoleSoftLimitDeg = 60f, UpperArmPoleOverLimitSlope = 0.35f;
+        public const float ShoulderUpperRollShare = 0.2f, ShoulderUpperRollMaxDeg = 20f;
+        public const float OverheadPushStart = 0.15f, OverheadPushEnd = 0.6f, OverheadPushOutShift = 0.35f, ForwardPushOuterStart = 2.0f;
         public const float HandTiltHintPush = 0.5f, BehindHintStart = 0.05f, BehindHintEnd = 0.6f, BehindHintInward = 0.8f;
         public const float TrackerHintBias = 0.06f;
+        public const float OverShoulderUp = 0.8f, OverShoulderForward = 0.4f, OverShoulderBehindStart = 0f, OverShoulderBehindEnd = 0.3f, OverShoulderLowStart = -0.2f, OverShoulderLowEnd = 0.1f, OverShoulderOutwardSwingDeg = 60f;
         public const float TrackerRotationOnlyStartDeg = 150f, TrackerRotationOnlyEndDeg = 165f, TrackerRotationOnlySmoothTime = 0.1f;
         public const float MaxReachBendFraction = 0.0007f;
         const float epsilon = 1e-5f, sqrEpsilon = 1e-8f;
@@ -43,12 +48,6 @@ namespace Basis.IK
             return ex * Mathf.Cos(r) + ey * Mathf.Sin(r);
         }
         public static float Wrap(float deg) => deg - 360f * Mathf.Floor((deg + 180f) / 360f);
-        public static float SoftReach(float d, float upper, float lower, float softness)
-        {
-            float full = upper + lower, s = Mathf.Clamp(softness, 0.005f, 0.3f), start = full * (1f - s);
-            if (d <= start) return d;
-            return full * (1f - s * Mathf.Exp(-(d - start) / (s * full)));
-        }
         public static float MinReach(float upper, float lower)
         {
             float c = Mathf.Cos(MinElbowInteriorDeg * Mathf.Deg2Rad), d2 = upper * upper + lower * lower - 2f * upper * lower * c;
@@ -87,7 +86,7 @@ namespace Basis.IK
 
             // The tracked hand is a hard endpoint. Only move it off the controller
             // when the target is outside the arm's anatomical reach interval.
-            float dEff = Mathf.Max(SoftMaxReach(reachDistance, upper + lower), minReach);
+            float dEff = Mathf.Max(SoftMaxReach(reachDistance, upper + lower, i.ReachSoftness), minReach);
             r.ReachRatio = reachDistance / (upper + lower);
             float cosAlpha = Mathf.Clamp((upper * upper + dEff * dEff - lower * lower) / (2f * upper * dEff), -1f, 1f), sinAlpha = Mathf.Sqrt(Mathf.Max(0f, 1f - cosAlpha * cosAlpha));
             Vector3 center = i.Shoulder + axis * (upper * cosAlpha);
@@ -129,7 +128,9 @@ namespace Basis.IK
                 float chestToShoulder = Vector3.Dot(i.Shoulder - i.Chest, i.TorsoOut) / chain; // How far the shoulder is from the chest sideways
                 float inward = Smoothstep(-chestToShoulder / 2.0f, chestToShoulder * 2f, -shoulderToHand); // How far the hand has moved inward past the shoulder
                 float outPush = (0.3f + inward * 0.6f) * chain; // How far to push the elbow hint to the side
-                float forwardPush = Smoothstep(-chestToShoulder * 4.0f, 0, chestToHandForward) * inward * chain; // How far to push the elbow hint forward
+                float overheadShift = Smoothstep(OverheadPushStart, OverheadPushEnd, Vector3.Dot(handPos - i.Shoulder, i.TorsoUp) / chain) * OverheadPushOutShift;
+                float forwardInward = Smoothstep(-chestToShoulder * ForwardPushOuterStart - overheadShift, chestToShoulder * 2f - overheadShift, -shoulderToHand);
+                float forwardPush = Smoothstep(-chestToShoulder * 4.0f, 0, chestToHandForward) * forwardInward * chain; // How far to push the elbow hint forward
                 worldHint += i.TorsoOut * outPush + i.TorsoForward * forwardPush;
 
                 // Reaching behind: gradually pull the elbow hint in toward the torso so the elbow tucks instead of flaring out.
@@ -138,9 +139,8 @@ namespace Basis.IK
                 worldHint -= i.TorsoOut * (behind * BehindHintInward * chain);
 
                 // Nudge the elbow hint up/down with hand roll. A flat palm is neutral, thumb tilted down raises the elbow, thumb tilted up lowers it.
-                Vector3 palmSide = Vector3.Cross(handFwd, palm) * (i.IsLeft ? 1f : -1f);
-                float handRoll = Vector3.Dot(palmSide, i.TorsoUp); // -1 thumb straight down, 0 palm flat, 1 thumb straight up
-                worldHint -= i.TorsoUp * (handRoll * HandTiltHintPush * chain);
+                state.HandRollDeg = HandRollDeg(i, palm, handFwd, out float rollWeight);
+                worldHint -= i.TorsoUp * (HandRollPush(state.HandRollDeg) * rollWeight * HandTiltHintPush * chain);
             }
 
             // Project the hint onto the elbow circle to get the swivel angle.
@@ -152,18 +152,24 @@ namespace Basis.IK
             // Push the hint a fixed distance along the bend direction: the offset then never shrinks below the push, so small noise can't flip it,
             // and once the arm bends the real offset outgrows the push and takes over on its own.
             // Close to straight (90%+), the position is dropped entirely so a tracker that drifts off the line can't twist the arm; only its rotation steers.
+            bool rotationOnly = i.HasTrackerHint && i.HintRotationOnly && i.HasHintRotation;
             if (i.HasTrackerHint)
             {
-                float positionWeight = 1f - Smoothstep(TrackerRotationOnlyStartDeg, TrackerRotationOnlyEndDeg, r.ElbowDeg);
+                float positionWeight = rotationOnly ? 0f : 1f - Smoothstep(TrackerRotationOnlyStartDeg, TrackerRotationOnlyEndDeg, r.ElbowDeg);
                 hintDir = hintDir * positionWeight + TrackerHintBiasDir(i, state, axis, side, ex, ey) * (TrackerHintBias * chain);
             }
             float targetDeg = hintDir.sqrMagnitude > sqrEpsilon ? DirToDeg(hintDir.normalized, ex, ey) : BodyPrior(i, axis, ex, ey);
+            if (!i.HasTrackerHint)
+            {
+                targetDeg = OverShoulderLift(i, handPos, axis, ex, ey, chain, targetDeg);
+            }
 
             // Smooth the swivel toward the target or teleport if needed
             float swivelDeg;
             bool teleport = state.Seeded && (i.TargetPosition - state.LastTarget).sqrMagnitude > TeleportFraction * TeleportFraction * chain * chain;
             if (!state.Seeded || teleport || i.Dt <= 0f)
             {
+                state.TwistSeeded = false;
                 swivelDeg = targetDeg;
             }
             else
@@ -188,11 +194,8 @@ namespace Basis.IK
             state.Seeded = true;
             state.LastTarget = i.TargetPosition;
             state.LastAxis = axis;
-            state.Switched = false;
             state.HintPosition = i.HintPosition;
             state.ConstrainedHintPosition = worldHint;
-            state.PriorDeg = targetDeg;
-            state.RawDeg = targetDeg;
             state.PriorDir = DegToDir(targetDeg, ex, ey);
             state.ElbowDir = finalDir;
             state.ReachRatio = r.ReachRatio;
@@ -201,6 +204,28 @@ namespace Basis.IK
             state.PronationDeg = r.PronationDeg;
             state.WristFlexDeg = r.WristFlexDeg;
             state.WristDevDeg = r.WristDevDeg;
+        }
+        static float OverShoulderLift(in BasisArmSolveInput i, Vector3 handPos, Vector3 axis, Vector3 ex, Vector3 ey, float chain, float targetDeg)
+        {
+            Vector3 toHand = (handPos - i.Shoulder) / chain;
+            float weight = Smoothstep(OverShoulderBehindStart, OverShoulderBehindEnd, -Vector3.Dot(toHand, i.TorsoForward)) * Smoothstep(OverShoulderLowStart, OverShoulderLowEnd, Vector3.Dot(toHand, i.TorsoUp));
+            if (weight <= 0f)
+            {
+                return targetDeg;
+            }
+            Vector3 lift = i.TorsoUp * OverShoulderUp + i.TorsoForward * OverShoulderForward;
+            lift -= axis * Vector3.Dot(lift, axis);
+            if (lift.sqrMagnitude < sqrEpsilon)
+            {
+                return targetDeg;
+            }
+            float delta = Wrap(DirToDeg(lift.normalized, ex, ey) - targetDeg);
+            Vector3 outward = i.TorsoOut - axis * Vector3.Dot(i.TorsoOut, axis);
+            if (Mathf.Abs(delta) > OverShoulderOutwardSwingDeg && Vector3.Dot(DegToDir(targetDeg + delta * 0.5f, ex, ey), outward) < 0f)
+            {
+                delta -= Mathf.Sign(delta) * 360f;
+            }
+            return Wrap(targetDeg + delta * weight);
         }
         static void Joints(in BasisArmSolveInput i, Vector3 elbow, Vector3 dir, Vector3 axis, float side, Vector3 palm, Vector3 handFwd, out float humeralDeg, out float pronationDeg, out float flexDeg, out float devDeg)
         {
@@ -258,12 +283,11 @@ namespace Basis.IK
             }
             return DegToDir(BodyPrior(i, axis, ex, ey), ex, ey);
         }
-        // Identity below a knee near full reach, then eases (slope-continuous) toward full * (1 - MaxReachBendFraction) without ever reaching it.
-        static float SoftMaxReach(float d, float full)
+        static float SoftMaxReach(float d, float full, float softness)
         {
-            float cap = full * (1f - MaxReachBendFraction), start = full * (1f - 3f * MaxReachBendFraction), span = cap - start;
-            if (d <= start || span <= epsilon) return Mathf.Min(d, cap);
-            return cap - span * Mathf.Exp(-(d - start) / span);
+            float cap = full * (1f - MaxReachBendFraction);
+            float span = Mathf.Max(full * 2f * MaxReachBendFraction, full * BasisIKMath.MaxReachSoftFraction * BasisIKMath.Saturate(softness));
+            return BasisIKMath.SoftCap(d, cap, span);
         }
         static float RestPrior(in BasisArmSolveInput i, Vector3 axis, Vector3 ex, Vector3 ey)
         {
@@ -306,51 +330,141 @@ namespace Basis.IK
             }
             return DirToDeg(blend, ex, ey);
         }
-        public static void Pose(in BasisArmSolveInput i, in BasisArmSolveResult r, Quaternion restUpperRot, Quaternion restLowerRot, out Quaternion upperRot, out Quaternion lowerRot) => Pose(i, r, restUpperRot, restLowerRot, out upperRot, out lowerRot, out _);
-        public static void Pose(in BasisArmSolveInput i, in BasisArmSolveResult r, Quaternion restUpperRot, Quaternion restLowerRot, out Quaternion upperRot, out Quaternion lowerRot, out float forearmRollDeg)
+        public static void Pose(in BasisArmSolveInput i, in BasisArmSolveResult r, Quaternion restUpperRot, Quaternion restLowerRot, ref BasisArmState state, out Quaternion upperRot, out Quaternion lowerRot, out float forearmRollDeg)
         {
             Vector3 u0 = (i.RestElbow - i.Shoulder).normalized, w0 = (i.RestHand - i.RestElbow).normalized, u = (r.Elbow - i.Shoulder).normalized, w = (r.Hand - r.Elbow).normalized;
             Vector3 h0 = RestHinge(i, u0);
-            upperRot = Align(restUpperRot, u0, u, h0, r.Hinge, UpperArmPoleTwistShare);
+            Quaternion upperSwing = BasisQuaternionExt.FromToRotation(u0, u);
+            upperRot = upperSwing * restUpperRot;
+            state.UpperRollDeg = 0f;
+            if (HingeRollDeg(upperSwing * h0, u, r.Hinge, out float poleDeg))
+            {
+                state.UpperRollDeg = CompressPoleRoll(UnwrapPole(poleDeg, ref state) * UpperArmPoleShare(u, i.TorsoUp));
+                upperRot = Quaternion.AngleAxis(state.UpperRollDeg, u) * upperRot;
+            }
             lowerRot = Align(restLowerRot, w0, w, h0, r.Hinge, 1f);
-            forearmRollDeg = ForearmRoll(i, r, lowerRot, restLowerRot);
+            float twist = ContinueTwist(i, HandTwistDeg(i, r.Hand - r.Elbow, lowerRot, restLowerRot), ref state);
+            forearmRollDeg = twist * ForearmHandTwistShare;
+            float upperRollDeg = twist * UpperArmHandTwistShare;
+            if (upperRollDeg > 0.001f || upperRollDeg < -0.001f)
+            {
+                upperRot = Quaternion.AngleAxis(upperRollDeg, u) * upperRot;
+            }
         }
-        public static float ForearmRoll(in BasisArmSolveInput i, in BasisArmSolveResult r, Quaternion lowerRot, Quaternion restLowerRot)
+        public static float UpperArmPoleShare(Vector3 upperDir, Vector3 torsoUp)
         {
-            Vector3 forearm = r.Hand - r.Elbow;
+            float raised = Smoothstep(UpperArmPoleRaiseStart, UpperArmPoleRaiseEnd, Vector3.Dot(upperDir, torsoUp));
+            return UpperArmPoleTwistShare + (UpperArmPoleRaisedShare - UpperArmPoleTwistShare) * raised;
+        }
+        public static float CompressPoleRoll(float deg)
+        {
+            float a = Mathf.Abs(deg);
+            return a <= UpperArmPoleSoftLimitDeg ? deg : Mathf.Sign(deg) * (UpperArmPoleSoftLimitDeg + (a - UpperArmPoleSoftLimitDeg) * UpperArmPoleOverLimitSlope);
+        }
+        public static float ExpandPoleRoll(float deg)
+        {
+            float a = Mathf.Abs(deg);
+            return a <= UpperArmPoleSoftLimitDeg || UpperArmPoleOverLimitSlope <= epsilon ? deg : Mathf.Sign(deg) * (UpperArmPoleSoftLimitDeg + (a - UpperArmPoleSoftLimitDeg) / UpperArmPoleOverLimitSlope);
+        }
+        public static float UnwrapPole(float poleDeg, ref BasisArmState state)
+        {
+            if (state.PoleSeeded)
+            {
+                float near = state.UpperPoleDeg + Wrap(poleDeg - state.UpperPoleDeg);
+                if (near <= UpperArmPoleUnwrapMaxDeg && near >= -UpperArmPoleUnwrapMaxDeg) poleDeg = near;
+            }
+            state.UpperPoleDeg = poleDeg;
+            state.PoleSeeded = true;
+            return poleDeg;
+        }
+        public static float HandRollDeg(in BasisArmSolveInput i, Vector3 palm, Vector3 handFwd, out float weight)
+        {
+            float sideSign = i.IsLeft ? 1f : -1f;
+            Vector3 rollUp = i.TorsoUp - handFwd * Vector3.Dot(i.TorsoUp, handFwd);
+            weight = rollUp.magnitude;
+            if (weight < epsilon)
+            {
+                weight = 0f;
+                return 0f;
+            }
+            rollUp /= weight;
+            Vector3 palmSide = Vector3.Cross(handFwd, palm) * sideSign, rollFlat = Vector3.Cross(rollUp, handFwd) * sideSign;
+            float deg = Mathf.Atan2(Vector3.Dot(palmSide, rollUp), Vector3.Dot(palmSide, rollFlat)) * Mathf.Rad2Deg;
+            return Wrap(deg - HandRollBiasDeg) + HandRollBiasDeg;
+        }
+        public static float HandRollPush(float rollDeg)
+        {
+            float span = rollDeg < 0f ? 180f - HandRollBiasDeg : 180f + HandRollBiasDeg;
+            return span > epsilon ? Mathf.Sin(Mathf.PI * rollDeg / span) : 0f;
+        }
+        public static float HandTwistDeg(in BasisArmSolveInput i, Vector3 forearm, Quaternion lowerRot, Quaternion restLowerRot)
+        {
+            return Wrap(RawHandTwistDeg(i.TargetRotation, i.RestHandRotation, forearm, lowerRot, restLowerRot));
+        }
+        public static float ContinueTwist(in BasisArmSolveInput i, float twistDeg, ref BasisArmState state)
+        {
+            if (state.TwistSeeded)
+            {
+                twistDeg = state.HandTwistDeg + Wrap(twistDeg - state.HandTwistDeg);
+            }
+            twistDeg = Mathf.Clamp(twistDeg, -HandTwistLimitDeg, HandTwistLimitDeg);
+            state.HandTwistDeg = twistDeg;
+            state.TwistSeeded = true;
+            return twistDeg;
+        }
+        public static float RawHandTwistDeg(Quaternion handRot, Quaternion restHandRot, Vector3 forearm, Quaternion lowerRot, Quaternion restLowerRot)
+        {
             float forearmSqr = forearm.sqrMagnitude;
             if (forearmSqr < sqrEpsilon)
             {
                 return 0f;
             }
             Quaternion lowerInv = Quaternion.Inverse(lowerRot);
-            Quaternion delta = lowerInv * i.TargetRotation * Quaternion.Inverse(Quaternion.Inverse(restLowerRot) * i.RestHandRotation);
-            float demand = BasisTwistSolveCore.SignedTwistAngleDeg(delta, lowerInv * (forearm / Mathf.Sqrt(forearmSqr))), magnitude = Mathf.Abs(demand);
-            float roll = magnitude * ForearmHandTwistShare * (1f - Smoothstep(WrapFadeStartDeg, WrapFadeEndDeg, magnitude));
-            if (roll > ForearmRollMaxDeg) roll = ForearmRollMaxDeg;
-            return demand < 0f ? -roll : roll;
+            Quaternion delta = lowerInv * handRot * Quaternion.Inverse(Quaternion.Inverse(restLowerRot) * restHandRot);
+            return BasisTwistSolveCore.SignedTwistAngleDeg(delta, lowerInv * (forearm / Mathf.Sqrt(forearmSqr)));
+        }
+        public static bool TwistFromPose(Quaternion handRot, Quaternion restHandRot, Vector3 forearm, Quaternion lowerRot, Quaternion restLowerRot, out float twistDeg)
+        {
+            float leftover = 1f - ForearmHandTwistShare;
+            if (leftover <= epsilon || forearm.sqrMagnitude < sqrEpsilon)
+            {
+                twistDeg = 0f;
+                return false;
+            }
+            twistDeg = RawHandTwistDeg(handRot, restHandRot, forearm, lowerRot, restLowerRot) / leftover;
+            return true;
         }
         // Swing rest so from points along to, then roll about to by twistShare of the angle that lines the rest hinge up with hinge.
         static Quaternion Align(Quaternion rest, Vector3 from, Vector3 to, Vector3 hingeRest, Vector3 hinge, float twistShare)
         {
             Quaternion swing = BasisQuaternionExt.FromToRotation(from, to), rot = swing * rest;
-            Vector3 hNow = swing * hingeRest;
-            hNow -= to * Vector3.Dot(hNow, to);
-            Vector3 hWant = hinge - to * Vector3.Dot(hinge, to);
-            if (hNow.sqrMagnitude > sqrEpsilon && hWant.sqrMagnitude > sqrEpsilon)
+            if (HingeRollDeg(swing * hingeRest, to, hinge, out float deg))
             {
-                rot = Quaternion.AngleAxis(Vector3.SignedAngle(hNow.normalized, hWant.normalized, to) * twistShare, to) * rot;
+                rot = Quaternion.AngleAxis(deg * twistShare, to) * rot;
             }
             return rot;
+        }
+        static bool HingeRollDeg(Vector3 hNow, Vector3 to, Vector3 hinge, out float deg)
+        {
+            hNow -= to * Vector3.Dot(hNow, to);
+            Vector3 hWant = hinge - to * Vector3.Dot(hinge, to);
+            if (hNow.sqrMagnitude < sqrEpsilon || hWant.sqrMagnitude < sqrEpsilon)
+            {
+                deg = 0f;
+                return false;
+            }
+            deg = Vector3.SignedAngle(hNow.normalized, hWant.normalized, to);
+            return true;
         }
     }
     [BurstCompile]
     public static class BasisShoulderSolveCore
     {
-        public const float ElevationStartDeg = 80f, ElevationEndDeg = 180f, ElevationMaxDeg = 70f;
+        public const float ElevationStartDeg = 80f, ElevationEndDeg = 180f, ElevationMaxDeg = 45f;
         public const float RetractionStartDeg = 70f, RetractionSlope = -0.22f, RetractionIntercept = 15.4f;
-        public const float RetractionShare = 0.5f, ForwardReachStart = 0.35f, ForwardReachFullDeg = 30f, CrossBodyDeg = 20f, BehindStart = 0.05f, BehindEnd = 0.8f, BehindFullDeg = 35f, BehindTwistDeg = 20f;
+        public const float RetractionShare = 0.5f, ForwardReachStart = 0.35f, ForwardReachFullDeg = 30f, CrossBodyDeg = 20f, BehindStart = 0.05f, BehindEnd = 0.8f, BehindFullDeg = 17.5f, BehindTwistDeg = 20f;
         public const float MaxElbowDeg = 90f;
+        public const float HeadReachProtractDeg = 15f, HeadReachUpStart = 0.1f, HeadReachUpEnd = 0.6f, HeadReachInStart = -0.25f, HeadReachInEnd = 0.25f;
         public const float ShrugSqueezeStart = 0.02f, ShrugSqueezeFull = 0.3f, ShrugMaxDeg = 30f;
         public const float UpsideDownFull = 0.9f, UpsideDownEarlyDeg = 40f, UpsideDownNearReach = 0.3f, UpsideDownFarReach = 0.7f;
         const float epsilon = 1e-5f, sqrEpsilon = 1e-8f;
@@ -394,6 +508,10 @@ namespace Basis.IK
             float elev = Mathf.Max(ElevationMaxDeg * BasisArmSolveCore.Smoothstep(liftStart, ElevationEndDeg, elevation), shrug);
             float behind = BasisArmSolveCore.Smoothstep(BehindStart, BehindEnd, -forward);
             prot -= behind * BehindFullDeg;
+
+            float raisedUp = Vector3.Dot(toHand, i.TorsoUp) / armLen;
+            float headReach = BasisArmSolveCore.Smoothstep(HeadReachUpStart, HeadReachUpEnd, raisedUp) * BasisArmSolveCore.Smoothstep(HeadReachInStart, HeadReachInEnd, medial) * (1f - behind);
+            prot += headReach * HeadReachProtractDeg;
 
             // Rotate shoulder backward when arm is raised high enough
             if (elevation > RetractionStartDeg) prot += (RetractionSlope * elevation + RetractionIntercept) * RetractionShare;

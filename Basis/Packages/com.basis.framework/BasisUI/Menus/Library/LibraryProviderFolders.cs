@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.UI;
 using static Basis.BasisUI.PanelButton;
 using static SerializableBasis;
 
@@ -94,9 +95,7 @@ namespace Basis.BasisUI
 
         internal static List<BasisDataStoreItemKeys.ItemKey> LibraryItemsForFolders()
         {
-            List<BasisDataStoreItemKeys.ItemKey> serverItems = BasisServerProvidedItems.Items.ToList();
-            HashSet<string> serverUrls = new HashSet<string>(serverItems.Select(k => k.Url ?? string.Empty), StringComparer.OrdinalIgnoreCase);
-            return BasisDataStoreItemKeys.DisplayKeys().Where(k => k != null && !serverUrls.Contains(k.Url ?? string.Empty)).Concat(serverItems).ToList();
+            return BasisServerProvidedItems.MergeWithLocal(BasisDataStoreItemKeys.DisplayKeys());
         }
 
         internal static void AddCornerIcon(PanelButton card, string sprite, bool left)
@@ -110,18 +109,27 @@ namespace Basis.BasisUI
             icon.rectTransform.sizeDelta = new Vector2(40, 40);
         }
 
+        public static void SetCardFace(PanelButton card, Sprite sprite, bool isAddressable = false)
+        {
+            PanelElementDescriptor desc = card.Descriptor;
+            card.SetIcon(sprite, isAddressable);
+            RectTransform backdrop = desc.ContentParent;
+            if (backdrop == null || backdrop == desc.rectTransform) return;
+            if (backdrop.TryGetComponent(out Image fallback) && fallback != desc.IconImage) fallback.enabled = sprite == null;
+        }
+
         internal static async void ApplyItemFace(PanelButton card, BasisDataStoreItemKeys.ItemKey item)
         {
             if (IsEmbeddedAddressable(item))
             {
                 Sprite embedded = EmbeddedItems.GetSpriteForEmbeddedItem(item);
-                if (embedded != null) card.SetIcon(embedded, false);
+                if (embedded != null) SetCardFace(card, embedded, true);
                 return;
             }
             if (!CachedMetaData.TryGetMeta(item.Url ?? string.Empty, out CachedMetaData.CachedContent meta) || meta?.BasisBundleConnector == null) return;
             Sprite sprite = meta.CachedSprite != null ? meta.CachedSprite : await CachedMetaData.CreateSpriteFromMetaDataAsync(meta, item.Url);
             if (card == null || sprite == null) return;
-            card.SetIcon(sprite, false);
+            SetCardFace(card, sprite);
         }
 
         private static async void NotifyWhenClosed<T>(DialogBox<T> dialog, Action onClosed)
@@ -145,7 +153,7 @@ namespace Basis.BasisUI
                 shown.AddRange(items);
             }
 
-            await CachedMetaData.PreloadMetaForItems(shown.Where(item => !IsEmbeddedAddressable(item)));
+            await Task.WhenAny(CachedMetaData.PreloadMetaForItems(shown.Where(item => !IsEmbeddedAddressable(item))), Task.Delay(TabPreloadWaitMilliseconds));
             if (!PanelAlive || _currentPage != Page.Folders) return;
 
             if (!string.IsNullOrWhiteSpace(_currentSearchQuery))
@@ -162,6 +170,12 @@ namespace Basis.BasisUI
                     break;
                 case LibraryDateSortMode.DateNewestToOldest:
                     rows = rows.OrderByDescending(row => row.Folder.CreatedUtcTicks).ToList();
+                    break;
+                case LibraryDateSortMode.BuiltInFirst:
+                    rows = rows.OrderBy(row => row.Items.Any(IsEmbeddedAddressable) ? 0 : 1).ThenBy(row => row.Folder.Name).ToList();
+                    break;
+                case LibraryDateSortMode.ServerProvidedFirst:
+                    rows = rows.OrderBy(row => row.Items.Any(BasisServerProvidedItems.IsServerProvided) ? 0 : 1).ThenBy(row => row.Folder.Name).ToList();
                     break;
             }
 
@@ -183,7 +197,7 @@ namespace Basis.BasisUI
             card.Descriptor.ForceRebuild();
             if (items.Count == 0)
             {
-                card.SetIcon(AddressableAssets.Sprites.FileTray);
+                SetCardFace(card, AddressableAssets.GetSprite(AddressableAssets.Sprites.FileTray), true);
             }
             else
             {
@@ -249,7 +263,7 @@ namespace Basis.BasisUI
             List<BasisDataStoreItemKeys.ItemKey> items = new List<BasisDataStoreItemKeys.ItemKey>();
             void Rebuild()
             {
-                if (dialog.Descriptor == null) return;
+                if (dialog.Descriptor == null || grid.Descriptor == null || !PanelAlive) return;
                 folder = BasisDataStoreItemFolders.Find(folderId);
                 if (folder == null)
                 {

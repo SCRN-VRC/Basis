@@ -96,6 +96,7 @@ public static class JigglePhysics {
 
         jobs = GetJiggleJobs(lastFixedCurrentTime, fixedDeltaTime);
         jobs.SetCollisionCulling(collisionFrustumCull, collisionDistanceCull, collisionCullDistance, cullingCameraBuffer, cullingCameraCount);
+        jobs.SetWind(windVelocity, windGust);
 
         pendingRealTime = realTime;
         preparedThisFrame = true;
@@ -146,6 +147,7 @@ public static class JigglePhysics {
 
         jobs = GetJiggleJobs(lastFixedCurrentTime, fixedDeltaTime);
         jobs.SetCollisionCulling(collisionFrustumCull, collisionDistanceCull, collisionCullDistance, cullingCameraBuffer, cullingCameraCount);
+        jobs.SetWind(windVelocity, windGust);
         jobs.Simulate(lastFixedCurrentTime, realTime, skips);
         skips = 0;
         hasRunThisFrame = true;
@@ -159,6 +161,7 @@ public static class JigglePhysics {
 
     public static void CompletePose() {
         jobs?.CompletePoses();
+        JigglePoseCompleted?.Invoke();
     }
 
     public static void CompleteSimulate() {
@@ -186,12 +189,15 @@ public static class JigglePhysics {
         initializedRendering = false;
         _globalDirty = true;
         jobs?.Dispose();
-        jobs = new JiggleJobs(Time.fixedTimeAsDouble, Time.fixedDeltaTime);
+        jobs = CreateJiggleJobs(Time.fixedTimeAsDouble, Time.fixedDeltaTime);
     }
 
     public static void Dispose() {
-        jobs?.Dispose();
         JiggleRenderer.Dispose();
+        jobs?.Dispose();
+        hasRunThisFrame = false;
+        lastFixedCurrentTime = 0;
+        skips = 0;
         rootJiggleTreeSegments = new List<JiggleTreeSegment>();
         jiggleRootLookup = new Dictionary<Transform, JiggleTreeSegment>();
         animatedRootSegments.Clear();
@@ -276,6 +282,61 @@ public static class JigglePhysics {
         collisionFrustumCull = frustumCull;
         collisionDistanceCull = distanceCull;
         collisionCullDistance = maxDistance;
+    }
+
+    public static event Action JigglePoseCompleted;
+    public static event Action JiggleSimulateBegin;
+
+    private static void OnSimulateBegin() {
+        JiggleSimulateBegin?.Invoke();
+    }
+
+    private static int jobsGeneration;
+    public static int JobsGeneration => jobsGeneration;
+
+    private static JiggleJobs CreateJiggleJobs(double fixedTime, float fixedDeltaTime) {
+        jobsGeneration++;
+        var created = new JiggleJobs(fixedTime, fixedDeltaTime);
+        created.OnBeforeSimulate += OnSimulateBegin;
+        return created;
+    }
+
+    public static int GetOverlappingJigglePointsNoAlloc(Bounds bounds, JiggleTreeJobData[] pointCollections) {
+        if (jobs == null || pointCollections == null) {
+            return 0;
+        }
+        if (jobs.IsSimulating) {
+            Debug.LogError("GetOverlappingJigglePointsNoAlloc read jiggle memory while the simulation is running. Call it from JigglePoseCompleted or JiggleSimulateBegin.");
+            return 0;
+        }
+        return jobs.GetOverlappingJigglePointsNoAlloc(bounds, pointCollections);
+    }
+
+    public static void ScheduleCustomJob<T>(T job) where T : struct, IJiggleCustomJob {
+        jobs?.ScheduleCustomJob(job);
+    }
+
+    private static float3 windVelocity;
+    private static float windGust;
+
+    public static void SetWind(Vector3 velocity, float gust) {
+        windVelocity = velocity;
+        windGust = gust;
+    }
+
+    public static void SetTreeWind(int rootID, Vector3 velocity, float gust) {
+        if (!float.IsFinite(velocity.x) || !float.IsFinite(velocity.y) || !float.IsFinite(velocity.z) || !float.IsFinite(gust)) {
+            return;
+        }
+        jobs?.SetTreeWind(rootID, new float4(velocity.x, velocity.y, velocity.z, Mathf.Clamp01(gust)));
+    }
+
+    public static void ClearTreeWind(int rootID) {
+        jobs?.ClearTreeWind(rootID);
+    }
+
+    public static void ClearTreeWinds() {
+        jobs?.ClearTreeWinds();
     }
 
     public static void SetCullingCameras(List<Camera> cameras) {
@@ -433,7 +494,7 @@ public static class JigglePhysics {
             jobs?.SetTreeBacklog(false);
             return jobs;
         }
-        jobs ??= new JiggleJobs(fixedTime, fixedDeltaTime);
+        jobs ??= CreateJiggleJobs(fixedTime, fixedDeltaTime);
         jobs.SetFixedDeltaTime(fixedDeltaTime);
         bool backlogRemains = GetJiggleTrees();
         _globalDirty = backlogRemains;
@@ -517,6 +578,33 @@ public static class JigglePhysics {
 
     public static JiggleTree CreateJiggleTree(JiggleRigData jiggleRig, JiggleTree tree) {
         Profiler.BeginSample("JiggleTreeUtility.CreateJiggleTree");
+        FillBuildScratch(jiggleRig);
+        // Handing the scratch lists over is where the tree's arrays are sized and, on a shape change,
+        // reallocated, so it belongs inside this sample. Ending it first parked that cost as
+        // unmarked time and unattributed garbage in the caller's JiggleRoot.GetJiggleTrees.
+        JiggleTree result;
+        if (tree != null) {
+            tree.Set(tempTransforms, tempPoints, tempParameters, tempColliderTransforms, tempColliders, tempRestLocalPositions, tempRestLocalRotations, tempChildren);
+            result = tree;
+        } else {
+            result = new JiggleTree(tempTransforms, tempPoints, tempParameters, tempColliderTransforms, tempColliders, tempRestLocalPositions, tempRestLocalRotations, tempChildren);
+        }
+        Profiler.EndSample();
+        return result;
+    }
+
+    /// <summary>
+    /// Runs the tree build without making a tree, for the gizmo preview. The lists are shared build
+    /// scratch, valid only until the next build.
+    /// </summary>
+    public static void BuildPreview(JiggleRigData jiggleRig, out IReadOnlyList<Transform> bones, out IReadOnlyList<JiggleSimulatedPoint> points, out IReadOnlyList<JigglePointParameters> parameters) {
+        FillBuildScratch(jiggleRig);
+        bones = tempTransforms;
+        points = tempPoints;
+        parameters = tempParameters;
+    }
+
+    private static void FillBuildScratch(JiggleRigData jiggleRig) {
         tempTransforms.Clear();
         tempPoints.Clear();
         tempChildren.Clear();
@@ -563,19 +651,6 @@ public static class JigglePhysics {
         // Points with no children never reached AddChildToPoint, so size the list for the full set
         // before handing it over.
         EnsureChildCapacity(tempPoints.Count);
-
-        // Handing the scratch lists over is where the tree's arrays are sized and, on a shape change,
-        // reallocated — so it belongs inside this sample. Ending it first parked that cost as
-        // unmarked time and unattributed garbage in the caller's JiggleRoot.GetJiggleTrees.
-        JiggleTree result;
-        if (tree != null) {
-            tree.Set(tempTransforms, tempPoints, tempParameters, tempColliderTransforms, tempColliders, tempRestLocalPositions, tempRestLocalRotations, tempChildren);
-            result = tree;
-        } else {
-            result = new JiggleTree(tempTransforms, tempPoints, tempParameters, tempColliderTransforms, tempColliders, tempRestLocalPositions, tempRestLocalRotations, tempChildren);
-        }
-        Profiler.EndSample();
-        return result;
     }
 
     public static void VisitForLength(Transform t, JiggleRigData rig, Vector3 lastPosition, float currentLength, out float totalLength) {
@@ -613,11 +688,15 @@ public static class JigglePhysics {
             lastJiggleRig = currentJiggleTreeSegment.jiggleRigData;
         }
         if (!lastJiggleRig.GetIsExcluded(t)) {
+            if (!lastJiggleRig.TryGetCache(t, out var cache)) {
+                newIndex = -1;
+                return;
+            }
             var children = BorrowVisitChildList(depth);
             lastJiggleRig.GetValidChildrenInto(t, children);
+            DropUncachedChildren(lastJiggleRig, children);
             var validChildrenCount = children.Count;
             var currentPosition = t.position;
-            var cache = lastJiggleRig.GetCache(t);
             if (Vector3.Distance(currentPosition, lastPosition) < MERGE_DISTANCE) {
                 if (validChildrenCount > 0) {
                     for (int i = 0; i < validChildrenCount; i++) {
@@ -718,6 +797,24 @@ public static class JigglePhysics {
             newIndex = -1;
         }
 
+    }
+
+    /// <summary>
+    /// Drops children the rig's cache has never seen and no nested rig owns. Those were parented onto
+    /// the chain after the cache was built (content clipping a prop to a bone); they are not part of
+    /// the simulation, and visiting them would fail the cache lookup and abort every tree build.
+    /// </summary>
+    private static void DropUncachedChildren(JiggleRigData rig, List<Transform> children) {
+        for (int i = children.Count - 1; i >= 0; i--) {
+            var child = children[i];
+            if (rig.TryGetCache(child, out _)) {
+                continue;
+            }
+            if (Application.isPlaying && GetJiggleTreeSegmentByBone(child, out _)) {
+                continue;
+            }
+            children.RemoveAt(i);
+        }
     }
 
     private static List<Transform> BorrowVisitChildList(int depth) {

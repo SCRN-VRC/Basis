@@ -40,3 +40,6 @@ CLAUDE.md
 /Basis/Assets/_PoiyomiShaders
 Basis/Assets/_PoiyomiShaders.meta
 /Basis/Reports
+
+# Basis Package Manager checkouts and machine-local state
+.basisdev/

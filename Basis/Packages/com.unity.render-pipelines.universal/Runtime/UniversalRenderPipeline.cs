@@ -30,6 +30,8 @@ namespace UnityEngine.Rendering.Universal
         /// </summary>
         public const string k_ShaderTagName = "UniversalPipeline";
 
+        public static bool XRRenderScaleExternallyOwned;
+
         // Display names for the builtin spatial upscalers.
         internal const string k_UpscalerName_Auto = "Auto (Bilinear or Nearest-Neighbor)";
         internal const string k_UpscalerName_Point = "Nearest-Neighbor";
@@ -491,7 +493,7 @@ namespace UnityEngine.Rendering.Universal
             MSAASamples msaaSamples = (MSAASamples)Mathf.Clamp(Mathf.NextPowerOfTwo(QualitySettings.antiAliasing), (int)MSAASamples.None, (int)MSAASamples.MSAA8x);
             XRSystem.SetDisplayMSAASamples(msaaSamples);
             m_XRDisplayMSAARequest.ResetDowngradeDelay();
-            XRSystem.SetRenderScale(asset.renderScale);
+            if (!XRRenderScaleExternallyOwned) { XRSystem.SetRenderScale(asset.renderScale); }
 
             Lightmapping.SetDelegate(s_LightsDelegate);
 
@@ -883,6 +885,8 @@ namespace UnityEngine.Rendering.Universal
                 return true;
             else if (data is SingleCameraRequest)
                 return true;
+            else if (data is StereoCameraRequest)
+                return SupportsStereoCameraRequest;
 
             return false;
         }
@@ -896,6 +900,12 @@ namespace UnityEngine.Rendering.Universal
         /// <typeparam name="RequestData"></typeparam>
         protected override void ProcessRenderRequests<RequestData>(ScriptableRenderContext context, Camera camera, RequestData renderRequest)
         {
+            if (renderRequest is StereoCameraRequest stereoRequest)
+            {
+                RenderStereoCameraRequest(context, camera, stereoRequest);
+                return;
+            }
+
             StandardRequest standardRequest = renderRequest as StandardRequest;
             SingleCameraRequest singleRequest = renderRequest as SingleCameraRequest;
 
@@ -934,6 +944,10 @@ namespace UnityEngine.Rendering.Universal
                 RTDesc.height = destination.height / (int)Math.Pow(2, mipLevel);
                 RTDesc.width = Mathf.Max(1, RTDesc.width);
                 RTDesc.height = Mathf.Max(1, RTDesc.height);
+
+                RTDesc.depthStencilFormat = destination.depthStencilFormat;
+                if (RTDesc.depthStencilFormat == GraphicsFormat.None)
+                    RTDesc.depthStencilFormat = CoreUtils.GetDefaultDepthStencilFormat();
 
                 //if mip is 0 and target is Texture2D we can immediately render to the requested destination
                 if(destination.dimension != TextureDimension.Tex2D || mipLevel != 0)
@@ -1089,6 +1103,9 @@ namespace UnityEngine.Rendering.Universal
         static bool TryGetCullingParameters(UniversalCameraData cameraData, out ScriptableCullingParameters cullingParams)
         {
 #if ENABLE_VR && ENABLE_XR_MODULE
+            if (cameraData.xr.enabled && cameraData.xrUniversal.cullFromCamera)
+                return cameraData.camera.TryGetCullingParameters(false, out cullingParams);
+
             if (cameraData.xr.enabled)
             {
                 cullingParams = cameraData.xr.cullingParams;
@@ -1591,12 +1608,18 @@ namespace UnityEngine.Rendering.Universal
                 format = xr.renderTargetDesc.graphicsFormat,
                 bindMS = xr.renderTargetDesc.msaaSamples > 1 && !UniversalRenderer.PlatformRequiresExplicitMsaaResolve(),
             };
+            baseCameraData.backbufferColor.isMemoryless = IsXRSurfaceMemoryless(
+                xr.renderTargetDesc.memoryless, xr.renderTargetDesc.msaaSamples, RenderTextureMemoryless.Color);
+
             baseCameraData.backbufferDepth = baseCameraData.backbufferColor;
             baseCameraData.backbufferDepth.format = xr.renderTargetDesc.depthStencilFormat;
+            baseCameraData.backbufferDepth.isMemoryless = IsXRSurfaceMemoryless(
+                xr.renderTargetDesc.memoryless, xr.renderTargetDesc.msaaSamples, RenderTextureMemoryless.Depth);
 
             // Update cameraData cameraTargetDescriptor for XR. This descriptor is mainly used for configuring intermediate screen space textures
             var originalTargetDesc = baseCameraData.cameraTargetDescriptor;
             baseCameraData.cameraTargetDescriptor = xr.renderTargetDesc;
+            baseCameraData.cameraTargetDescriptor.memoryless = RenderTextureMemoryless.None;
             if (baseCameraData.isHdrEnabled)
             {
                 baseCameraData.cameraTargetDescriptor.graphicsFormat = originalTargetDesc.graphicsFormat;
@@ -2112,7 +2135,7 @@ namespace UnityEngine.Rendering.Universal
             cameraData.xr = XRSystem.emptyPass;
             var renderScaleXR = cameraData.renderScale;
 
-            XRSystem.SetRenderScale(renderScaleXR);
+            if (!XRRenderScaleExternallyOwned) { XRSystem.SetRenderScale(renderScaleXR); }
 
             var commonOpaqueFlags = SortingCriteria.CommonOpaque;
             var noFrontToBackOpaqueFlags = SortingCriteria.SortingLayer | SortingCriteria.RenderQueue | SortingCriteria.OptimizeStateChanges | SortingCriteria.CanvasOrder;
@@ -2851,6 +2874,11 @@ namespace UnityEngine.Rendering.Universal
         internal static bool IsBackbufferDepthMemorylessActive()
             => SystemInfo.supportsBackbufferDepthMemoryless
                && UnityEngineInternal.MemorylessManager.isDepthMemoryless;
+
+        internal static bool IsXRSurfaceMemoryless(RenderTextureMemoryless memoryless, int msaaSamples, RenderTextureMemoryless nonMsaaBit)
+            => msaaSamples > 1
+                ? (memoryless & RenderTextureMemoryless.MSAA) != 0
+                : (memoryless & nonMsaaBit) != 0;
 
         /// <summary>
         /// Checks if the hardware (main display and platform) and the render pipeline support HDR.

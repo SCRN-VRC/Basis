@@ -12,6 +12,26 @@ namespace Basis
         void ReloadAndNotify();
     }
 
+    public static class BasisSettingsBindings
+    {
+        private static readonly Dictionary<string, IBasisSettingsBinding> byKey = new Dictionary<string, IBasisSettingsBinding>(StringComparer.Ordinal);
+        public static void Register(IBasisSettingsBinding binding)
+        {
+            if (binding == null || string.IsNullOrEmpty(binding.BindingKey)) return;
+            lock (byKey) byKey.TryAdd(binding.BindingKey, binding);
+        }
+        public static bool TryGet<T>(string key, out BasisSettingsBinding<T> binding)
+        {
+            binding = null;
+            if (string.IsNullOrEmpty(key)) return false;
+            lock (byKey)
+            {
+                if (byKey.TryGetValue(key, out IBasisSettingsBinding found)) binding = found as BasisSettingsBinding<T>;
+            }
+            return binding != null;
+        }
+    }
+
     /// <summary>
     /// Re-loads a settings class's bindings once the settings file has been read. Binding
     /// constructors self-load, but static init triggered from any RuntimeInitializeOnLoadMethod
@@ -63,17 +83,23 @@ namespace Basis
         public BasisSettingsBinding(string bindingPath)
         {
             BindingKey = bindingPath;
-            DefaultValue = new BasisPlatformDefault<T>();
+            DefaultValue = ConfiguredDefault(bindingPath, new BasisPlatformDefault<T>());
             LoadBindingValue();
+            BasisSettingsBindings.Register(this);
         }
 
         public BasisSettingsBinding(string bindingPath, BasisPlatformDefault<T> defaultValue)
         {
             BindingKey = bindingPath;
-            DefaultValue = defaultValue;
+            DefaultValue = ConfiguredDefault(bindingPath, defaultValue);
             LoadBindingValue();
+            BasisSettingsBindings.Register(this);
         }
 
+        private static BasisPlatformDefault<T> ConfiguredDefault(string key, BasisPlatformDefault<T> builtIn)
+        {
+            return Basis.Scripts.Common.BasisAppConfig.TryGetSetting(key, out T value) ? new BasisPlatformDefault<T>(value) : builtIn;
+        }
         public void ResetToDefault()
         {
             SetValue(DefaultValue.GetDefault());
@@ -88,6 +114,26 @@ namespace Basis
         public void SetValueWithoutNotify(T value)
         {
             RawValue = value;
+        }
+
+        /// <summary>
+        /// Puts a value in force without saving it: <see cref="RawValue"/>, <see cref="OnChanged"/>
+        /// and the per-key settings event all see it, the file does not. Follow with
+        /// <see cref="SetValue"/> to keep it.
+        /// </summary>
+        public void PreviewValue(T value)
+        {
+            RawValue = value;
+            OnChanged?.Invoke(value);
+            switch (value)
+            {
+                case int intValue:
+                    BasisSettingsSystem.PreviewString(BindingKey, intValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    break;
+                case float floatValue:
+                    BasisSettingsSystem.PreviewString(BindingKey, floatValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    break;
+            }
         }
 
         public void ReloadAndNotify()

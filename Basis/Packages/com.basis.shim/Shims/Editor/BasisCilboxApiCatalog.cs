@@ -518,6 +518,20 @@ public class Door : MonoBehaviour
             new CilboxApiEntry
             {
                 GroupKey = GroupNetworking,
+                TitleKey = "sdk.cilbox.api.directMessages.title",
+                SummaryKey = "sdk.cilbox.api.directMessages.summary",
+                Requires = new[] { new CilboxApiRequirement("Basis.BasisNetworkBehaviour") },
+                Example =
+@"// Frequent, short-lived updates such as a held object's aim or a scoreboard tick.
+// Players with a direct connection get it peer to peer, everyone else through the
+// server. It arrives in the same NetworkMessageReceived handler as other messages.
+net.SendCustomNetworkEventDirect(state, DeliveryMethod.Sequenced);
+
+// Keep messages that late joiners or ownership depend on on SendCustomNetworkEvent.",
+            },
+            new CilboxApiEntry
+            {
+                GroupKey = GroupNetworking,
                 TitleKey = "sdk.cilbox.api.ownership.title",
                 SummaryKey = "sdk.cilbox.api.ownership.summary",
                 Requires = new[] { new CilboxApiRequirement("Basis.BasisNetworkBehaviour") },
@@ -899,6 +913,49 @@ main.startColor = Color.green;",
             // ---------------------------------------------------------- audio
             new CilboxApiEntry
             {
+                GroupKey = GroupPhysics,
+                TitleKey = "sdk.cilbox.api.weather.title",
+                SummaryKey = "sdk.cilbox.api.weather.summary",
+                Requires = new[] { new CilboxApiRequirement("Basis.Shims.BasisWeatherShim", "SetWeather") },
+                Example =
+@"using Basis.Shims;
+
+// Worlds only, and only while you keep calling it: call it every frame from
+// Update. Stop calling (or leave the world) and the weather clears after 1.5 s.
+// Direction is world space, speed is metres per second (capped at 40),
+// gust and rain are 0..1.
+void Update()
+{
+    Vector3 direction = Quaternion.Euler(0f, 45f, 0f) * Vector3.forward;
+    BasisWeatherShim.SetWeather(direction, 10f, 0.5f, 1f);
+}
+
+// Clear it straight away, for example when a storm trigger turns off.
+BasisWeatherShim.ClearWeather();
+
+// Props can read it, to point a weather vane or spin a windmill.
+float speed = BasisWeatherShim.WindSpeed;
+Vector3 heading = BasisWeatherShim.WindDirection;
+float rain = BasisWeatherShim.Rain;
+
+// Per player: give each player their own weather. It replaces the world weather
+// and the automatic roof check for that player. Keep calling it every frame too;
+// it lapses 1.5 s after the last call.
+foreach (IBasisPlayer player in BasisPlayersShim.All)
+{
+    bool indoors = myIndoorZone.bounds.Contains(player.GetPosition());
+    BasisWeatherShim.SetPlayerWeather(player, direction, indoors ? 0.5f : 10f, indoors ? 0f : 0.5f, indoors ? 0f : 1f);
+}
+
+// What one player is getting right now, from your override or the world weather.
+float localWind = BasisWeatherShim.GetPlayerWindSpeed(BasisPlayersShim.Local);
+
+// Rain does not change how anything looks yet; it is there for scripts to read.
+// Players under a roof only get a light breeze, and players can turn wind on
+// jiggle off in their settings.",
+            },
+            new CilboxApiEntry
+            {
                 GroupKey = GroupAudio,
                 TitleKey = "sdk.cilbox.api.audioSource.title",
                 SummaryKey = "sdk.cilbox.api.audioSource.summary",
@@ -1011,6 +1068,32 @@ void Update()
     float squeeze = BasisControllerInputShim.GetTrigger(BasisControllerHand.Left);
     Vector2 stick = BasisControllerInputShim.GetStick(BasisControllerHand.Left);
     bool gripping = BasisControllerInputShim.GetButton(BasisControllerHand.Left, BasisControllerButton.Grip);
+
+    // The runtime's name for the button on the controller in use (""A Button"", ""Trigger"", ""Menu"").
+    string fireLabel = BasisControllerInputShim.GetButtonName(BasisControllerHand.Right, BasisControllerButton.Trigger);
+}",
+            },
+            new CilboxApiEntry
+            {
+                GroupKey = GroupInteraction,
+                TitleKey = "sdk.cilbox.api.localInput.title",
+                SummaryKey = "sdk.cilbox.api.localInput.summary",
+                Requires = new[] { new CilboxApiRequirement("Basis.Shims.BasisLocalInputShim", "GetButtonDown") },
+                Example =
+@"using Basis.Shims;
+
+// Props and avatars. Pass this: only the player who spawned the prop or wears the avatar
+// is read, every other copy reads nothing. Same reads as the world controller and desktop
+// shims, released while the menu is open or a pointer is over UI.
+void Update()
+{
+    bool fire = BasisLocalInputShim.IsAvailable(this, BasisControllerHand.Right)
+        ? BasisLocalInputShim.GetButtonDown(this, BasisControllerHand.Right, BasisControllerButton.Trigger)
+        : BasisLocalInputShim.GetMouseButtonDown(this, 0);
+    if (fire) Fire();
+
+    Vector2 stick = BasisLocalInputShim.GetStick(this, BasisControllerHand.Left);
+    Vector2 look = BasisLocalInputShim.GetMouseDelta(this);
 }",
             },
             new CilboxApiEntry
@@ -1023,8 +1106,10 @@ void Update()
 @"using Basis.Shims;
 using UnityEngine.InputSystem;
 
-// Worlds only. Ask once for the inputs you need. Basis polls each one once a frame for
-// every script and only calls this script when one of them changed, so no Update is needed.
+// Ask once for the inputs you need. Basis polls each one once a frame for every script
+// and only calls this script when one of them changed, so no Update is needed. In props
+// and avatars only the player who spawned the prop or wears the avatar is read; everyone
+// else gets a request that reads nothing.
 BasisInputRequest input;
 float[] values = new float[BasisInputShim.MaxSlots];
 int jump, fire, stickX, stickY;

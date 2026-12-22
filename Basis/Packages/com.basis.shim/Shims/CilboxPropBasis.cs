@@ -13,9 +13,11 @@ namespace Cilbox
 		static readonly HashSet<string> extraWhiteListType = new HashSet<string>(){
 			// Prop-specific Basis types
 			"Basis.Shims.*",
+			"UnityEngine.InputSystem.Key", // BasisInputRequest.AddKey parameter enum.
 			"Basis.BasisImageDownloader",
 			"Basis.IBasisImageDownload",
 			"Basis.BasisStringDownloader",
+			"Basis.BasisUrl",
 			// Basis media-player components. Playback control, status and events are open to a
 			// prop; every route that opens a URL is blocked in CheckMethodAllowed until the player
 			// itself asks the user before opening one.
@@ -176,18 +178,20 @@ namespace Cilbox
 				typeof(GameObject).GetProperty(nameof(GameObject.layer)).GetGetMethod().Name,
 				} },
 			{ typeof(UnityEngine.Graphics), new HashSet<string>{ "Blit" } },
-			// Scripted player input is an AVATAR-box feature; Basis.Shims.* is type-whitelisted here, so
-			// block every method to keep prop scripts out of the local player's locomotion.
+			// Scripted player locomotion is an AVATAR-box feature; Basis.Shims.* is type-whitelisted here, so
+			// block every method to keep prop scripts out of the local player's locomotion. Reading input
+			// (BasisInputShim, BasisLocalInputShim) reads the local player on every client, whoever spawned the
+			// prop. The desktop and controller shims stay world only.
 			{ typeof(Basis.Shims.BasisPlayspaceInputShim), new HashSet<string>() },
 			{ typeof(Basis.Shims.BasisDesktopInputShim), new HashSet<string>() },
 			{ typeof(Basis.Shims.BasisControllerInputShim), new HashSet<string>() },
-			{ typeof(Basis.Shims.BasisInputShim), new HashSet<string>() },
-			{ typeof(Basis.Shims.BasisInputRequest), new HashSet<string>() },
 			{ typeof(Basis.Shims.BasisRemotePlayerAudioShim), new HashSet<string>() },
 			{ typeof(Basis.Shims.BasisSpawnShim), new HashSet<string>() },
+			{ typeof(Basis.Shims.BasisSceneShim), new HashSet<string>() },
 			// Props may ask whether the local player sits; the seat itself is a world object.
 			{ typeof(Basis.Shims.BasisSeatShim), new HashSet<string>{ $"get_{nameof(Basis.Shims.BasisSeatShim.IsSeated)}" } },
 			{ typeof(Basis.Shims.BasisVelocityShim), new HashSet<string>{ $"get_{nameof(Basis.Shims.BasisVelocityShim.Velocity)}" } },
+			{ typeof(Basis.Shims.BasisWeatherShim), new HashSet<string>{ $"get_{nameof(Basis.Shims.BasisWeatherShim.WindSpeed)}", $"get_{nameof(Basis.Shims.BasisWeatherShim.WindDirection)}", $"get_{nameof(Basis.Shims.BasisWeatherShim.Gust)}", $"get_{nameof(Basis.Shims.BasisWeatherShim.Rain)}", nameof(Basis.Shims.BasisWeatherShim.GetPlayerWindSpeed), nameof(Basis.Shims.BasisWeatherShim.GetPlayerWindDirection), nameof(Basis.Shims.BasisWeatherShim.GetPlayerGust), nameof(Basis.Shims.BasisWeatherShim.GetPlayerRain) } },
 			// Jiggle grab/touch events, so a prop with jiggle can answer being handled the same way
 			// an avatar or a world object can.
 			{ typeof(Basis.Shims.BasisJiggleEventShim), new HashSet<string>{
@@ -372,6 +376,7 @@ namespace Cilbox
 		public override bool CheckMethodAllowed(out MethodInfo mi, Type declaringType, string name,
 			SerializedTypeDescriptor[] parametersIn, SerializedTypeDescriptor[] genericArgumentsIn, string fullSignature)
 		{
+#if BASIS_HAS_MEDIAPLAYER
 			if (declaringType == typeof(global::BasisMediaPlayer))
 			{
 				// A prop opens URLs only through routes that ask the user first (Open,
@@ -382,11 +387,13 @@ namespace Cilbox
 				// the viewer's own files, which a prop has no business opening even with
 				// consent. CaptureScreenshot writes to the viewer's disk. Play, pause,
 				// seek, stop, track selection, status and events stay available.
+				if (FlooredMember(declaringType, name))
+				{
+					mi = null;
+					return Beyond(MethodItem(declaringType, name), true);
+				}
 				if ((name == nameof(global::BasisMediaPlayer.OpenResolved) ||
-					name == nameof(global::BasisMediaPlayer.SetSubtitleTracks) ||
-					name == nameof(global::BasisMediaPlayer.LoadLocalPath) ||
-					name == nameof(global::BasisMediaPlayer.LoadSource) ||
-					name == nameof(global::BasisMediaPlayer.CaptureScreenshot)) &&
+					name == nameof(global::BasisMediaPlayer.SetSubtitleTracks)) &&
 					!Beyond(MethodItem(declaringType, name), false))
 				{
 					mi = null;
@@ -399,6 +406,7 @@ namespace Cilbox
 					return false;
 				}
 			}
+#endif
 
 			return base.CheckMethodAllowed(out mi, declaringType, name, parametersIn, genericArgumentsIn, fullSignature);
 		}

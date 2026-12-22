@@ -424,7 +424,7 @@ namespace BasisServerHandle
                 return false;
             }
 
-            if (!string.IsNullOrEmpty(uuid))
+            if (!string.IsNullOrEmpty(uuid) && !(NetworkServer.AuthIdentity.UUIDToNetID(uuid, out int otherSession) && otherSession != id))
             {
                 PermissionIntegration.RemovePlayerMeta(uuid);
                 PermissionIntegration.EvictPermissionCache(uuid);
@@ -438,6 +438,7 @@ namespace BasisServerHandle
             BasisNetworkContentShare.RemovePlayerSpheres(id);
             BasisNetworkImageCache.RemovePlayerImages(id);
             BasisNetworkClipCache.RemovePlayer(id);
+            BasisMediaPersistenceRegistry.RemovePeer(id);
             BasisAvatarHostRelay.RemovePeer(id);
             BasisContentKeyRelay.RemovePeer(id);
             // Drops this peer's egress bucket and any replay still queued for it. Without this a
@@ -445,6 +446,7 @@ namespace BasisServerHandle
             BasisImageBandwidthGovernor.RemovePeer(id);
             BasisNetworkScreenShare.RemovePeer(id);
             BasisNetworkPreloadResourceManagement.RemovePeer(id);
+            BasisNetworkPredownloadManagement.RemovePeer(id);
             BasisNetworkServer.Security.BasisUserOpusBitrateStateManager.ClearForPeer(id);
             BasisServerP2PBroker.RemovePeer(id);
             BasisNetworkIDDatabase.RemovePeer(id);
@@ -609,7 +611,7 @@ namespace BasisServerHandle
                     return;
                 }
 
-                if (ClientVersion != BasisNetworkVersion.ServerVersion)
+                if (!BasisNetworkVersion.AcceptsClient(ClientVersion))
                 {
                     RejectVersionMismatch(ConReq, BasisNetworkVersion.ServerVersion, ClientVersion);
                     return;
@@ -650,6 +652,7 @@ namespace BasisServerHandle
                     if (!string.IsNullOrEmpty(verifiedIdentity))
                     {
                         accepted = ConReq.Accept();//can do both way Communication from here on
+                        NetworkServer.SetPeerProtocol(accepted, ClientVersion);
                         NetworkServer.AuthIdentity.ProcessVerifiedConnection(NetworkServer.Configuration, ConReq, accepted, verifiedIdentity);
                     }
                     else
@@ -666,6 +669,7 @@ namespace BasisServerHandle
                             RejectWithReason(ConReq, "Transport cannot protect the login.");
                             return;
                         }
+                        NetworkServer.SetPeerProtocol(accepted, ClientVersion);
                         BasisPendingLoginGate.Bind(accepted.Id, accepted, pendingKey);
                         NetworkServer.AuthIdentity.ProcessConnection(NetworkServer.Configuration, ConReq, accepted);
                     }
@@ -693,6 +697,7 @@ namespace BasisServerHandle
                     byte capabilities = BasisNetworkVersion.ReadCapabilities(ConReq.Data);
                     accepted = ConReq.Accept();//can do both way Communication from here on
                     NetworkServer.SetPeerCapabilities(accepted, capabilities);
+                    NetworkServer.SetPeerProtocol(accepted, ClientVersion);
                     string verifiedOrClaimed = ConReq.VerifiedIdentity;
                     OnNetworkAccepted(accepted, readyMessage, string.IsNullOrEmpty(verifiedOrClaimed) ? ResolveUnauthenticatedUuid(readyMessage.playerMetaDataMessage.playerUUID) : verifiedOrClaimed);
                 }
@@ -727,8 +732,8 @@ namespace BasisServerHandle
             // BasisUserRestrictionMode.AllowList on entry. Banlist is enforced separately
             // at HandleConnectionRequest / BasisDIDAuthIdentity.ProcessConnection.
             if (NetworkServer.Configuration.BasisUserRestrictionMode == BasisUserRestrictionMode.AllowList
-                && NetworkServer.AllowList != null
-                && !NetworkServer.AllowList.IsAllowed(UUID))
+                && (NetworkServer.AllowList == null || !NetworkServer.AllowList.IsAllowed(UUID))
+                && !BasisRejoinLockManager.IsStaff(UUID))
             {
                 BNL.Log($"Rejecting peer {PeerId} (UUID {UUID}) — not on allowlist.");
                 RejectWithReason(newPeer, "You are not on the allowlist.");
@@ -745,10 +750,10 @@ namespace BasisServerHandle
             }
 
             // Rejoin-only lockdown: only UUIDs captured when the mode was enabled may (re)connect.
-            // Config-editor admins always bypass so an admin can't lock themselves out.
+            // Staff always bypass so an admin can't lock themselves out.
             if (NetworkServer.Configuration.BasisUserRestrictionMode == BasisUserRestrictionMode.RejoinOnly
                 && !BasisRejoinLockManager.IsAllowed(UUID)
-                && !PermissionIntegration.HasValidRequirement(UUID, PermNodes.ConfigurationEditor))
+                && !BasisRejoinLockManager.IsStaff(UUID))
             {
                 BNL.Log($"Rejecting peer {PeerId} (UUID {UUID}) — server locked to current players (rejoin-only).");
                 RejectWithReason(newPeer, "The server is locked — only players already here may rejoin.");
@@ -1643,11 +1648,17 @@ namespace BasisServerHandle
                 case 0:
                     BasisNetworkResourceManagement.LoadResource(LocalLoadResource);
                     break;
-                case 2: // Synchronized
-                    BasisNetworkPreloadResourceManagement.StartSynchronizedLoad(LocalLoadResource);
+                case BasisPredownloadProtocol.StrategySynchronized:
+                    BasisNetworkPreloadResourceManagement.StartSynchronizedLoad(LocalLoadResource, Peer.Id);
+                    break;
+                case BasisPredownloadProtocol.StrategySynchronizedClearAll:
+                    BasisNetworkPreloadResourceManagement.StartSynchronizedLoad(LocalLoadResource, Peer.Id, BasisPredownloadProtocol.SwapClearAll);
+                    break;
+                case BasisPredownloadProtocol.StrategySynchronizedKeepAll:
+                    BasisNetworkPreloadResourceManagement.StartSynchronizedLoad(LocalLoadResource, Peer.Id, BasisPredownloadProtocol.SwapKeepAll);
                     break;
                 case 3: // Predownload only - tell everyone to cache it; do not register or spawn
-                    BasisNetworkResourceManagement.PredownloadResource(LocalLoadResource);
+                    BasisNetworkResourceManagement.PredownloadResource(LocalLoadResource, Peer.Id);
                     break;
                 default:
                     BNL.LogError("Falling Back to Resource Load, Unsupported Load Strategy");

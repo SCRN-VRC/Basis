@@ -471,6 +471,41 @@ public class BasisConnectionRequestGateTests
     }
 
     [Fact]
+    public void PreviousProtocolClient_IsAccepted_AndRemembered()
+    {
+        using var scope = new ServerStaticsScope();
+        InstallOpenServer(scope);
+
+        int id = LifecycleSupport.NextPeerId();
+        FakeNetPeer peer = LifecycleSupport.Peer(id);
+        byte[] data = LifecycleSupport.ConnectPayload(BasisNetworkVersion.OldestClientVersion, new byte[] { 1 }, LifecycleSupport.MakeReady(LifecycleSupport.NewUuid(), "Olde"));
+        RecordingConnectionRequest req = LifecycleSupport.Request(data, accepted: peer);
+
+        BasisServerHandleEvents.HandleConnectionRequest(req);
+
+        Assert.True(req.WasAccepted);
+        Assert.False(req.WasRejected);
+        Assert.Equal(BasisNetworkVersion.OldestClientVersion, NetworkServer.PeerProtocol(id));
+    }
+
+    [Fact]
+    public void ClientOlderThanTheOldestAccepted_IsRejectedWithVersionMismatch()
+    {
+        using var scope = new ServerStaticsScope();
+        InstallOpenServer(scope);
+
+        ushort old = (ushort)(BasisNetworkVersion.OldestClientVersion - 1);
+        RecordingConnectionRequest req = LifecycleSupport.Request(LifecycleSupport.ConnectPayload(old, null, null));
+        BasisServerHandleEvents.HandleConnectionRequest(req);
+
+        Assert.True(req.WasRejected);
+        var reject = LifecycleSupport.RejectStructured(req.RejectPayload);
+        Assert.Equal(BasisNetworkCommons.RejectKind_VersionMismatch, reject.Kind);
+        Assert.Equal(BasisNetworkVersion.ServerVersion, reject.Aux0);
+        Assert.Equal(old, reject.Aux1);
+    }
+
+    [Fact]
     public void MalformedReadyMessage_IsRejected_WithoutAccepting()
     {
         using var scope = new ServerStaticsScope();
@@ -574,6 +609,76 @@ public class BasisAdmissionGateTests
         Assert.True(NetworkServer.AuthenticatedPeers.TryGetValue(id, out NetPeer stored));
         Assert.Same(peer, stored);
         Assert.Equal(0, peer.DisconnectCalls);
+    }
+
+    [Theory]
+    [InlineData(BasisPermissions.PermNodes.ConfigurationEditor)]
+    [InlineData(BasisPermissions.PermNodes.ModerationAllowlist)]
+    public void AllowListMode_UnlistedStaff_IsRegistered(string node)
+    {
+        using var scope = new ServerStaticsScope();
+        Install(scope, BasisUserRestrictionMode.AllowList);
+
+        int id = LifecycleSupport.NextPeerId();
+        string uuid = LifecycleSupport.NewUuid();
+        FakeNetPeer peer = LifecycleSupport.Peer(id);
+        BasisPermissions.PermissionManager.PermissionIntegration.Manager.AddUserNode(uuid, node);
+        try
+        {
+            BasisServerHandleEvents.OnNetworkAccepted(peer, LifecycleSupport.MakeReady(uuid, "Staff"), uuid);
+
+            Assert.True(NetworkServer.AuthenticatedPeers.ContainsKey(id));
+            Assert.Equal(0, peer.DisconnectCalls);
+        }
+        finally
+        {
+            BasisPermissions.PermissionManager.PermissionIntegration.Manager.RemoveUserNode(uuid, node);
+        }
+    }
+
+    [Fact]
+    public void AllowListMode_MissingList_RejectsInsteadOfAdmittingEveryone()
+    {
+        using var scope = new ServerStaticsScope();
+        Install(scope, BasisUserRestrictionMode.AllowList);
+        NetworkServer.AllowList = null;
+
+        int id = LifecycleSupport.NextPeerId();
+        string uuid = LifecycleSupport.NewUuid();
+        FakeNetPeer peer = LifecycleSupport.Peer(id);
+
+        BasisServerHandleEvents.OnNetworkAccepted(peer, LifecycleSupport.MakeReady(uuid, "Stranger"), uuid);
+
+        Assert.False(NetworkServer.AuthenticatedPeers.ContainsKey(id));
+        Assert.Equal(1, peer.DisconnectCalls);
+    }
+
+    [Fact]
+    public void RejoinOnlyMode_AdmittedUuid_IsRegistered_AndClearDropsIt()
+    {
+        using var scope = new ServerStaticsScope();
+        Install(scope, BasisUserRestrictionMode.RejoinOnly);
+        BasisRejoinLockManager.Clear();
+
+        int id = LifecycleSupport.NextPeerId();
+        string uuid = LifecycleSupport.NewUuid();
+        FakeNetPeer peer = LifecycleSupport.Peer(id);
+        try
+        {
+            Assert.True(BasisRejoinLockManager.Admit(uuid));
+            Assert.False(BasisRejoinLockManager.Admit(uuid));
+
+            BasisServerHandleEvents.OnNetworkAccepted(peer, LifecycleSupport.MakeReady(uuid, "Invited"), uuid);
+
+            Assert.True(NetworkServer.AuthenticatedPeers.ContainsKey(id));
+            Assert.Equal(0, peer.DisconnectCalls);
+        }
+        finally
+        {
+            BasisRejoinLockManager.Clear();
+        }
+        Assert.False(BasisRejoinLockManager.IsAllowed(uuid));
+        Assert.False(BasisRejoinLockManager.Captured);
     }
 
     [Fact]

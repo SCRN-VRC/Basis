@@ -19,6 +19,7 @@ namespace Basis.IK
                     desiredFwd -= up * Vector3.Dot(desiredFwd, up);
                     if (bodyFwd.sqrMagnitude < sqrEpsilon || desiredFwd.sqrMagnitude < sqrEpsilon)
                     {
+                        BasisEerieMarkers.SpineHipsPlacement.End();
                         return;
                     }
 
@@ -34,6 +35,7 @@ namespace Basis.IK
             {
                 if (!plan.hasSpineChain)
                 {
+                    BasisEerieMarkers.SpineHipsPlacement.End();
                     return;
                 }
                 for (int Index = chainHeadToSpine.Length - 1; Index >= 0; Index--)
@@ -44,10 +46,9 @@ namespace Basis.IK
                 Quaternion hipsTargetRot = targetRotationHips;
                 Quaternion offsetHips = offsetRotationHips, hipDesired = hipsTargetRot * offsetHips;
                 Vector3 up = playerUp;
-                float crouchFade = 1f;
                 if (plan.crouchOffset)
                 {
-                    ApplyCrouchBodyOffset(headTargetPos, ref hipsTargetPos, ref hipDesired, up, crouchFade);
+                    ApplyCrouchBodyOffset(headTargetPos, ref hipsTargetPos, ref hipDesired, up);
                 }
                 targetPositionHips = hipsTargetPos;
                 if (plan.hasHips)
@@ -85,9 +86,11 @@ namespace Basis.IK
             SpineData.headTargetRotation = headTargetRotation;
             // A tracked hip is the tracker's pose, not something to pull toward the head.
             SpineData.clampHipDistance = !plan.headPinnedHips && !plan.hipsTracked;
-            SpineData.hipPositionFollow = plan.hipsTracked ? TrackedHipsPositionFollow : 1f;
-            SpineData.hipRotationFollow = plan.hipsTracked ? TrackedHipsRotationFollow : 1f;
+            SpineData.hipPositionFollow = !plan.hipsTracked ? 1f : lockBoth ? SharedLockHipFollow : lockHips ? 0f : 1f;
+            SpineData.hipRotationFollow = plan.hipsTracked ? 0f : 1f;
             SpineData.headFollow = plan.headPinnedHips ? SpineHeadFollow : 1f;
+            SpineData.evenCurve = plan.hipsTracked;
+            SpineData.neckLook = plan.hasNeck ? RalivIKSpine.curveNeckLook : 0f;
             int chestIndex = count - 1 - plan.chestIdx;
             bool hasTrackedChest = plan.chestTracked && plan.chestChain && chestIndex > 0 && chestIndex < count - 1;
             SpineData.chestIndex = chestIndex;
@@ -104,6 +107,10 @@ namespace Basis.IK
                 poseStream.SetRotation(handle, SpineData.rotations[index]);
             }
 
+            if (SpineData.hipPositionFollow <= 0f)
+            {
+                return;
+            }
             BasisBoneHandle headHandle = chainHeadToSpine[0];
             Vector3 headCorrection = headTargetPosition - poseStream.GetPosition(headHandle);
             if (headCorrection.sqrMagnitude > sqrEpsilon)
@@ -233,7 +240,7 @@ namespace Basis.IK
             }
             return count >= 2 && !float.IsNaN(length) && !float.IsInfinity(length) ? length : 0f;
         }
-        void ApplyCrouchBodyOffset(Vector3 headTargetPos, ref Vector3 hipsPos, ref Quaternion hipsRot, Vector3 playerUpDir, float fade)
+        void ApplyCrouchBodyOffset(Vector3 headTargetPos, ref Vector3 hipsPos, ref Quaternion hipsRot, Vector3 playerUpDir)
         {
             BasisCrouchOffsetInput input;
             input.HeadTargetPos = headTargetPos;
@@ -245,7 +252,6 @@ namespace Basis.IK
             input.RestDist = minHeadSpineHeight;
             input.CrouchDepth = crouchDepth;
             input.StandingHeadHeight = standingHeadHeight;
-            input.Fade = fade;
             BasisCrouchOffsetCore.Solve(input, out BasisCrouchOffsetResult result);
             hipsPos = result.HipsPos;
             hipsRot = result.HipsRot;

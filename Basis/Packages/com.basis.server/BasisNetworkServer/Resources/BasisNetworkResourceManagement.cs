@@ -149,24 +149,7 @@ public static class BasisNetworkResourceManagement
                 Writer.Reset();
                 LocalLoadResource LLR = Resource[Index];
 
-                // For synchronized resources (LoadStrategy == 2), check if the session
-                // is still active. If it already completed, send as immediate (0) so
-                // the late joiner spawns right away instead of waiting for a spawn
-                // signal that will never come. If still active, add the late joiner
-                // to the session so they participate in the synchronized load.
-                if (LLR.LoadStrategy == 2)
-                {
-                    if (BasisNetworkPreloadResourceManagement.ActiveSessions.TryGetValue(LLR.LoadedNetID, out var session))
-                    {
-                        // Session still in progress - add late joiner to peer count
-                        session.TotalPeerCount++;
-                    }
-                    else
-                    {
-                        // Session already completed - send as immediate load
-                        LLR.LoadStrategy = 0;
-                    }
-                }
+                if (LLR.LoadStrategy == 2 && !BasisNetworkPreloadResourceManagement.AddLateJoiner(LLR.LoadedNetID, NewConnection.Id)) LLR.LoadStrategy = 0;
 
                 LLR.Serialize(Writer);
                 NetworkServer.TrySend(NewConnection, Writer, BasisNetworkCommons.LoadResourceChannel, DeliveryMethod.ReliableOrdered);
@@ -178,13 +161,16 @@ public static class BasisNetworkResourceManagement
     // Predownload broadcast: tell every connected client to cache the bundle to disc now.
     // Deliberately NOT added to UshortNetworkDatabase - it is not a loaded resource, so it is
     // never replayed to late joiners by SendOutAllResources and never spawns anything.
-    public static void PredownloadResource(LocalLoadResource LocalLoadResource)
+    public static void PredownloadResource(LocalLoadResource LocalLoadResource, int requesterPeerId = -1)
     {
+        LocalLoadResource.LoadStrategy = 3;
         Basis.Network.Server.Generic.BasisContentKeyRelay.TakeCustody(ref LocalLoadResource);
+        NetPeer[] peers = NetworkServer.PeerSnapshot;
+        BasisNetworkPredownloadManagement.Start(LocalLoadResource, requesterPeerId, peers);
         NetDataWriter Writer = NetworkServer.RentWriter();
         LocalLoadResource.Serialize(Writer);
-        BNL.Log("Broadcasting predownload for " + LocalLoadResource.CombinedURL);
-        NetworkServer.BroadcastMessageToClients(Writer, BasisNetworkCommons.LoadResourceChannel, NetworkServer.PeerSnapshot, DeliveryMethod.ReliableOrdered);
+        BNL.Log("Broadcasting predownload for " + LocalLoadResource.CombinedURL + " to " + peers.Length + " peers");
+        NetworkServer.BroadcastMessageToClients(Writer, BasisNetworkCommons.LoadResourceChannel, peers, DeliveryMethod.ReliableOrdered);
         NetworkServer.ReturnWriter(Writer);
     }
     public static void LoadResource(LocalLoadResource LocalLoadResource)
@@ -203,6 +189,7 @@ public static class BasisNetworkResourceManagement
             {
                 NoteResourceAdded(LocalLoadResource.UUIDOfCreator);
                 BNL.Log("Adding Object " + LocalLoadResource.LoadedNetID);
+                BasisNetworkPredownloadManagement.Fulfil(LocalLoadResource.CombinedURL, LocalLoadResource.Mode);
                 NetworkServer.BroadcastMessageToClients(Writer, BasisNetworkCommons.LoadResourceChannel, NetworkServer.PeerSnapshot, DeliveryMethod.ReliableOrdered);
             }
             else
@@ -228,6 +215,7 @@ public static class BasisNetworkResourceManagement
         }
         NoteResourceRemoved(removedResource.UUIDOfCreator);
         BasisNetworkResourceDisk.OnUnloaded(unLoadResource.LoadedNetID);
+        BasisNetworkPreloadResourceManagement.Cancel(unLoadResource.LoadedNetID);
 
         NetDataWriter writer = NetworkServer.RentWriter();
         unLoadResource.Serialize(writer);
@@ -261,6 +249,11 @@ public static class BasisNetworkResourceManagement
             BNL.LogWarning($"Peer {peer.Id} tried to unload [{unLoadResource.LoadedNetID}] they did not create while content removal is locked.");
             return;
         }
+        if (!isCreatorUnload && !isModeratorUnload && BasisNetworkPreloadResourceManagement.IsActive(unLoadResource.LoadedNetID))
+        {
+            BNL.LogWarning($"Peer {peer.Id} tried to cancel synchronized load [{unLoadResource.LoadedNetID}], only an admin or the player who started it can.");
+            return;
+        }
 
         // Only remove AFTER validation
         if (!UshortNetworkDatabase.TryRemove(unLoadResource.LoadedNetID, out _))
@@ -270,6 +263,7 @@ public static class BasisNetworkResourceManagement
         }
         NoteResourceRemoved(resource.UUIDOfCreator);
         BasisNetworkResourceDisk.OnUnloaded(unLoadResource.LoadedNetID);
+        BasisNetworkPreloadResourceManagement.Cancel(unLoadResource.LoadedNetID);
 
         NetDataWriter writer = NetworkServer.RentWriter();
         unLoadResource.Serialize(writer);

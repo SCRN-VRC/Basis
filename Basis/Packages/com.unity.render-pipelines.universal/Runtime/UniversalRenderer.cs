@@ -728,7 +728,7 @@ namespace UnityEngine.Rendering.Universal
         // Over time, more settings should be folded into these structs so that the recording methods are fully
         // decoupled from scattered state.
 
-        // Aggregates decisions regarding which rendering stages will actually execute this frame. Derived from
+        // Aggregates decisions regarding which rendering stages will actually execute this frame, and their targets. Derived from
         // camera settings, culling masks, shadow distance, and technique requirements (e.g. depth priming).
         struct RenderStages
         {
@@ -737,6 +737,8 @@ namespace UnityEngine.Rendering.Universal
             internal bool drawOpaquePass;
             internal bool drawTransparentPass;
             internal bool drawDeferredLightingPass;
+
+            internal bool depthTextureProducedByPrepass;
         }
 
         // Aggregates texture and resource requirements declared by ScriptableRenderPasses and internal features.
@@ -918,8 +920,15 @@ namespace UnityEngine.Rendering.Universal
 
             bool requiresBlitForOffscreenCamera = applyPostProcessing || renderPassInputs.requiresColorTexture || requiresExplicitMsaaResolve || !cameraData.isDefaultViewport || requestedColorHistory;
 
+#if ENABLE_VR && ENABLE_XR_MODULE
+            // Basis: a StereoCameraRequest renders multisampled into a single-sampled texture array,
+            // so the samples have to live in the intermediate attachments.
+            if (cameraData.xr.enabled && isOffscreenRender && msaaSamples != cameraData.backbufferColor.msaaSamples)
+                requiresBlitForOffscreenCamera = true;
+#endif
+
             if (isOffscreenRender)
-                return requiresBlitForOffscreenCamera;
+                return requiresBlitForOffscreenCamera || isScaledRender;
 
             return requiresBlitForOffscreenCamera || isScaledRender || isScalableBufferManagerUsed || cameraData.isHdrEnabled ||
                 !isCompatibleBackbufferTextureDimension || isCapturing || cameraData.requireSrgbConversion;

@@ -11,8 +11,25 @@ namespace Basis.BasisUI
         public BasisSettingsBinding<T> SettingsBinding { get; private set; }
         public virtual void AssignBinding(BasisSettingsBinding<T> binding)
         {
+            if (SettingsBinding != null && _followBinding != null) SettingsBinding.OnChanged -= _followBinding;
             SettingsBinding = binding;
+            _followBinding ??= FollowBinding;
+            SettingsBinding.OnChanged += _followBinding;
             SetValueWithoutNotify(SettingsBinding.RawValue);
+        }
+
+        private Action<T> _followBinding;
+
+        private void FollowBinding(T value)
+        {
+            if (this == null)
+            {
+                if (SettingsBinding != null) SettingsBinding.OnChanged -= _followBinding;
+                return;
+            }
+            if (!BasisSettingsModeScope.Applying || EqualityComparer<T>.Default.Equals(Value, value)) return;
+            SetValueWithoutNotify(value);
+            OnValueChanged?.Invoke(value);
         }
 
         public T Value { get; protected set; }
@@ -25,12 +42,59 @@ namespace Basis.BasisUI
             SettingsBinding?.SetValue(value);
             OnValueChanged?.Invoke(value);
             ApplyValue();
+            RefreshChangedMarker();
+            if (LiveFavouriteKey != null) BasisSettingFavourites.LiveChanged(LiveFavouriteKey);
         }
 
         public virtual void SetValueWithoutNotify(T value)
         {
             Value = value;
             ApplyValue();
+            RefreshChangedMarker();
+        }
+
+        public override void OnCreateEvent()
+        {
+            base.OnCreateEvent();
+            FitTitleToWidth();
+        }
+
+        private void FitTitleToWidth()
+        {
+            TMPro.TextMeshProUGUI title = Descriptor != null ? Descriptor.TitleLabel : null;
+            if (title == null || title.enableAutoSizing || title.textWrappingMode != TMPro.TextWrappingModes.NoWrap)
+            {
+                return;
+            }
+            float size = title.fontSize;
+            title.fontSizeMax = size;
+            title.fontSizeMin = Mathf.Round(size * 0.7f);
+            title.enableAutoSizing = true;
+            title.overflowMode = TMPro.TextOverflowModes.Ellipsis;
+            Vector4 margin = title.margin;
+            margin.z = Mathf.Max(margin.z, 16f);
+            title.margin = margin;
+        }
+
+        private PanelChangedMarker changedMarker;
+
+        protected void RefreshChangedMarker()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+            PanelChangedMarker.Refresh(this, ref changedMarker, HasResetDefault && !IsDefaultValue(Value));
+        }
+
+        private bool IsDefaultValue(T value)
+        {
+            T standard = ResetDefaultValue;
+            if (value is float a && standard is float b)
+            {
+                return Mathf.Abs(a - b) <= 0.0001f * Mathf.Max(1f, Mathf.Abs(b));
+            }
+            return EqualityComparer<T>.Default.Equals(value, standard);
         }
 
         protected virtual void ApplyValue()
@@ -55,12 +119,13 @@ namespace Basis.BasisUI
         {
             _resetDefault = value;
             _hasExplicitResetDefault = true;
+            RefreshChangedMarker();
         }
 
         public override bool HasResetDefault =>
             SupportsResetGesture && (SettingsBinding != null || _hasExplicitResetDefault);
 
-        public override bool HasPanelOptions => HasResetDefault || BasisContentShareSetting.CanOffer(this);
+        public override bool HasPanelOptions => HasResetDefault || BasisContentShareSetting.CanOffer(this) || (LiveFavouriteKey != null && BasisSettingFavourites.CanFavourite(this));
 
         public override string BoundSettingKey => SettingsBinding?.BindingKey;
 
@@ -79,7 +144,7 @@ namespace Basis.BasisUI
         {
             if (!HasResetDefault)
             {
-                BasisContentShareSetting.OfferShare(this);
+                if (!BasisSettingFavourites.OfferOptions(this)) BasisContentShareSetting.OfferShare(this);
                 return;
             }
 
@@ -111,6 +176,7 @@ namespace Basis.BasisUI
             if (menu.Dialogue == null) return;
             AddPanelOptions(menu.Dialogue);
             BasisContentShareSetting.AddShareOption(this, menu.Dialogue);
+            BasisSettingFavourites.AddOption(this, menu.Dialogue);
         }
 
         public override void ApplyResetToDefault()
@@ -139,6 +205,7 @@ namespace Basis.BasisUI
             SetValueWithoutNotify(target);
             SettingsBinding?.SetValue(target);
             OnValueChanged?.Invoke(target);
+            if (LiveFavouriteKey != null) BasisSettingFavourites.LiveChanged(LiveFavouriteKey);
         }
 
         /// <summary>
@@ -151,12 +218,16 @@ namespace Basis.BasisUI
 
         public bool ExcludeFromShare { get; set; }
 
-        public override bool CanShareSetting => !ExcludeFromShare && SupportsResetGesture && (SettingsBinding != null || !string.IsNullOrEmpty(ShareTitleKey) || (Descriptor != null && !string.IsNullOrEmpty(Descriptor.Title)));
+        public override bool CanShareSetting => !ExcludeFromShare && SupportsResetGesture && (HasShareKey || SettingsBinding != null || !string.IsNullOrEmpty(ShareTitleKey) || (Descriptor != null && !string.IsNullOrEmpty(Descriptor.Title)));
 
         private T SharedValue => SettingsBinding != null ? SettingsBinding.RawValue : Value;
 
         public override bool TryGetShareValue(out string type, out string value, out string display)
         {
+            if (SharesLocationOnly || HasHookedShareValue)
+            {
+                return base.TryGetShareValue(out type, out value, out display);
+            }
             display = null;
             if (!CanShareSetting || !TryWriteShareValue(SharedValue, out type, out value))
             {
@@ -173,6 +244,10 @@ namespace Basis.BasisUI
             shared = null;
             current = null;
             unchanged = false;
+            if (SharesLocationOnly || HasHookedShareValue)
+            {
+                return base.TryReadShareValue(type, value, out shared, out current, out unchanged);
+            }
             if (!CanShareSetting || !TryParseShareValue(type, value, out T parsed)) return false;
             T now = SharedValue;
             shared = FormatSettingValue(parsed);
@@ -183,6 +258,10 @@ namespace Basis.BasisUI
 
         public override bool TryApplyShareValue(string type, string value)
         {
+            if (SharesLocationOnly || HasHookedShareValue)
+            {
+                return base.TryApplyShareValue(type, value);
+            }
             if (!CanShareSetting || !IsInteractable || !TryParseShareValue(type, value, out T parsed)) return false;
             ApplyDrivenValue(parsed);
             return true;

@@ -20,6 +20,8 @@ namespace BasisNetworkServer
         public float RotationY;
         public float RotationZ;
         public float RotationW;
+        // Owner allows other players to grab and move its follow puck.
+        public bool PuckShared;
         // Stopwatch timestamp of the newest position data, 0 while none. Recipients whose
         // LastSentTimes entry is >= this already hold the latest position, so a camera that
         // stopped moving stops costing sends; a late joiner has no entry (reads as 0) and
@@ -69,6 +71,7 @@ namespace BasisNetworkServer
                 if (PIPStates.TryGetValue(peer.Id, out var state))
                 {
                     state.IsActive = false;
+                    state.PuckShared = false;
                     state.DataTicks = 0;
                     state.LastSentTimes.Clear();
                 }
@@ -172,6 +175,9 @@ namespace BasisNetworkServer
 
             NetDataWriter writer = NetworkServer.RentWriter();
             posMsg.Serialize(writer);
+            bool ownerSendsDirect = BasisServerP2PBroker.HasOffloadedPairs
+                && NetworkServer.AuthenticatedPeers.TryGetValue(ownerId, out NetPeer ownerPeer)
+                && NetworkServer.PeerHasCapability(ownerPeer, BasisNetworkVersion.CapabilityDirectCameraPip);
 
             for (int i = 0; i < peers.Length; i++)
             {
@@ -179,6 +185,9 @@ namespace BasisNetworkServer
                 int recipientId = recipientPeer.Id;
 
                 if (recipientId == ownerId)
+                    continue;
+
+                if (ownerSendsDirect && BasisServerP2PBroker.IsP2POffloaded(ownerId, recipientId) && NetworkServer.PeerHasCapability(recipientPeer, BasisNetworkVersion.CapabilityDirectCameraPip))
                     continue;
 
                 if (!pipState.LastSentTimes.TryGetValue(recipientId, out long lastSent))
@@ -240,6 +249,13 @@ namespace BasisNetworkServer
                 };
                 msg.Serialize(writer);
                 NetworkServer.TrySend(newPeer, writer, BasisNetworkCommons.CameraPIPStateChannel, DeliveryMethod.ReliableOrdered);
+
+                if (state.PuckShared)
+                {
+                    writer.Reset();
+                    BasisNetworkHandleCameraPuckShare.WriteShared(writer, (ushort)kvp.Key, true);
+                    NetworkServer.TrySend(newPeer, writer, BasisNetworkCommons.EventsChannel, DeliveryMethod.ReliableOrdered);
+                }
             }
 
             NetworkServer.ReturnWriter(writer);
